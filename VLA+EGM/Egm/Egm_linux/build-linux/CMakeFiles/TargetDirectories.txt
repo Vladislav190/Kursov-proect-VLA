@@ -1,0 +1,5 @@
+/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/build-linux/CMakeFiles/one_joint_move.dir
+/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/build-linux/CMakeFiles/one_joint_move_feedback.dir
+/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/build-linux/CMakeFiles/loopback_test.dir
+/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/build-linux/CMakeFiles/edit_cache.dir
+/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/build-linux/CMakeFiles/rebuild_cache.dir

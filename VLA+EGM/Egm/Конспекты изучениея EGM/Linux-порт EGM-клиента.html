@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux-порт EGM-клиента — что, зачем и как</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --text:#1c2330; --muted:#5b6678;
+    --line:#dde3ee; --accent:#2b6cb0; --accent-soft:#e8f0fb;
+    --add-bg:#e6f6ea; --add:#1d7a3a; --del-bg:#fdeaea; --del:#b42318;
+    --code-bg:#f3f5f9; --warn-bg:#fff7e6; --warn:#8a5a00;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121620; --card:#1a1f2b; --text:#e6eaf2; --muted:#9aa6b8;
+      --line:#2a3243; --accent:#7fb2f0; --accent-soft:#1d2a3d;
+      --add-bg:#15301f; --add:#7fd39b; --del-bg:#3a1a1a; --del:#f28b82;
+      --code-bg:#141924; --warn-bg:#2e2411; --warn:#e3b04b;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  .layout{display:grid; grid-template-columns:280px minmax(0,1fr); max-width:1400px; margin:0 auto}
+  nav{position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto;
+      padding:24px 16px 40px; border-right:1px solid var(--line)}
+  nav h2{font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+  nav ol{list-style:none; margin:0; padding:0; font-size:.9rem}
+  nav li{margin:2px 0}
+  nav a{display:block; padding:6px 10px; border-radius:8px; color:var(--text); text-decoration:none}
+  nav a:hover{background:var(--accent-soft)}
+  nav a.active{background:var(--accent-soft); color:var(--accent); font-weight:600}
+  main{padding:40px 48px 80px; min-width:0}
+  header.title h1{margin:0 0 6px; font-size:2rem; line-height:1.2}
+  header.title p{color:var(--muted); margin:0 0 24px}
+  section{margin:0 0 40px; scroll-margin-top:20px}
+  h2{font-size:1.4rem; margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line)}
+  h3{font-size:1.12rem; margin:24px 0 8px}
+  h4{font-size:1rem; margin:18px 0 6px}
+  p{margin:8px 0}
+  .lead{font-size:1.05rem}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 24px; margin:14px 0}
+  .note{border-left:4px solid var(--accent); background:var(--accent-soft); padding:12px 16px; border-radius:0 10px 10px 0; margin:14px 0}
+  .warn{border-left:4px solid var(--warn); background:var(--warn-bg); padding:12px 16px; border-radius:0 10px 10px 0; margin:14px 0}
+  table{border-collapse:collapse; width:100%; margin:14px 0; font-size:.94rem}
+  th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top}
+  th{background:var(--accent-soft); font-weight:600}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:.9em;
+       background:var(--code-bg); padding:1px 5px; border-radius:5px}
+  pre{margin:12px 0; overflow:auto; background:var(--code-bg); border:1px solid var(--line);
+      border-radius:12px; padding:14px 16px; font-size:.86rem; line-height:1.5}
+  pre code{padding:0; background:none; font-size:inherit}
+  .diff .add{display:block; background:var(--add-bg); color:var(--add); margin:0 -16px; padding:0 16px}
+  .diff .del{display:block; background:var(--del-bg); color:var(--del); margin:0 -16px; padding:0 16px}
+  .diff .ctx{display:block; color:var(--muted); margin:0 -16px; padding:0 16px}
+  .filetag{display:inline-block; font-family:ui-monospace,monospace; font-size:.82rem;
+           background:var(--accent-soft); color:var(--accent); border-radius:6px; padding:2px 8px; margin-bottom:6px}
+  details.interactive{border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:10px 0; background:var(--card)}
+  details.interactive summary{cursor:pointer; font-weight:600; color:var(--accent)}
+  details.interactive[open] summary{margin-bottom:8px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    nav{position:static; max-height:none; border-right:0; border-bottom:1px solid var(--line)}
+    main{padding:24px 18px 60px}
+    .grid2{grid-template-columns:1fr}
+  }
+  .checklist label{display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-bottom:1px dashed var(--line); cursor:pointer}
+  .checklist input{margin-top:4px}
+  .checklist label:last-child{border-bottom:0}
+  .progress{height:8px; background:var(--line); border-radius:999px; overflow:hidden; margin:10px 0 4px}
+  .progress > i{display:block; height:100%; width:0; background:var(--accent); transition:width .2s}
+  .kbd{font-family:ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 6px; background:var(--card)}
+  .q-option{display:block; padding:8px 12px; border:1px solid var(--line); border-radius:10px; margin:6px 0; cursor:pointer}
+  .q-option.correct{border-color:var(--add); background:var(--add-bg)}
+  .q-option.wrong{border-color:var(--del); background:var(--del-bg)}
+  .pill{display:inline-block; font-size:.78rem; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); margin-right:6px}
+  footer{color:var(--muted); font-size:.86rem; border-top:1px solid var(--line); padding-top:16px; margin-top:40px}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <h2>Содержание</h2>
+  <ol id="toc">
+    <li><a href="#intro">1. Зачем этот документ</a></li>
+    <li><a href="#why">2. Почему Windows-код не работает на Linux</a></li>
+    <li><a href="#terms">3. Понятия простыми словами</a></li>
+    <li><a href="#files">4. Изменения по файлам</a></li>
+    <li><a href="#cmake">5. Сборка и CMake</a></li>
+    <li><a href="#loopback">6. Offline-тест без робота</a></li>
+    <li><a href="#untouched">7. Что осталось как было</a></li>
+    <li><a href="#check">8. Чек-лист и самопроверка</a></li>
+    <li><a href="#glossary">9. Словарь терминов</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="title">
+  <h1>Linux-порт EGM-клиента</h1>
+  <p>Что было изменено, зачем и как это устроено. Документ для объяснения на защите и для себя.</p>
+</header>
+
+<section id="intro">
+  <h2>1. Зачем этот документ</h2>
+  <p class="lead">Проект начинался на Windows: там были MinGW, готовый Protobuf под MinGW и RobotStudio с виртуальным контроллером. Теперь рабочая система — Ubuntu, и клиент EGM нужно собирать и запускать на Linux.</p>
+
+  <p>Портирование — это не переписывание программы. Логика осталась прежней: принять датаграмму от контроллера, разобрать <code>EgmRobot</code>, собрать <code>EgmSensor</code>, отправить ответ. Поменялись только три вещи, которые привязаны к операционной системе:</p>
+
+  <table>
+    <thead><tr><th>Что</th><th>Было (Windows)</th><th>Стало (Linux)</th></tr></thead>
+    <tbody>
+      <tr><td>Сеть</td><td>Winsock: <code>WSAStartup</code>, <code>closesocket</code></td><td>POSIX-сокеты: <code>socket()</code>, <code>close()</code></td></tr>
+      <tr><td>Время</td><td><code>GetTickCount()</code> из <code>windows.h</code></td><td><code>std::chrono::steady_clock</code></td></tr>
+      <tr><td>Сборка</td><td>готовый Protobuf из <code>lib/protobuf_installed</code></td><td>системный Protobuf из apt</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><strong>Главное правило порта:</strong> Windows-сборка не должна сломаться. Поэтому весь платформенный код спрятан в <code>#ifdef _WIN32</code>, а не выброшен. Один и тот же исходник собирается и там, и там.</div>
+
+  <p>Реализовано 7 изменений: 2 новых файла и 5 исправленных. Ниже — каждое с объяснением «зачем», фрагментом до/после и последствиями.</p>
+
+  <table>
+    <thead><tr><th>Файл</th><th>Статус</th><th>Одна фраза о смысле</th></tr></thead>
+    <tbody>
+      <tr><td><code>include/udp_server.h</code></td><td>изменён</td><td>Показать компилятору, где лежат сетевые типы каждой ОС</td></tr>
+      <tr><td><code>src/udp_server.cpp</code></td><td>изменён</td><td>Сделать сокет переносимым: Winsock или POSIX</td></tr>
+      <tr><td><code>include/platform_time.h</code></td><td><strong>создан</strong></td><td>Одна функция <code>now_ms()</code> вместо <code>GetTickCount()</code></td></tr>
+      <tr><td><code>src/main_one_joint_move.cpp</code></td><td>изменён</td><td>Заменить вызов времени на переносимый</td></tr>
+      <tr><td><code>examples/main_one_joint_move_feedback.cpp</code></td><td>изменён</td><td>Убрать жёсткую зависимость от <code>windows.h</code></td></tr>
+      <tr><td><code>CMakeLists.txt</code></td><td>изменён</td><td>Брать Protobuf по правилам платформы, добавить тест</td></tr>
+      <tr><td><code>examples/loopback_test.cpp</code></td><td><strong>создан</strong></td><td>Проверить обмен без RobotStudio</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="why">
+  <h2>2. Почему Windows-код не работает на Linux</h2>
+  <p>Если просто скопировать проект и набрать <code>cmake --build</code>, сборка упадёт. Причины конкретные, их пять.</p>
+
+  <h3>2.1. Другие заголовочные файлы</h3>
+  <p>В <code>udp_server.h</code> было <code>#include &lt;winsock2.h&gt;</code>. На Linux такого файла нет вообще — там сетевые функции объявлены в <code>&lt;sys/socket.h&gt;</code>, <code>&lt;netinet/in.h&gt;</code>, <code>&lt;arpa/inet.h&gt;</code>. Компилятор просто не найдёт заголовок.</p>
+
+  <h3>2.2. Другие типы</h3>
+  <p><code>SOCKET</code> — это тип Winsock, на Linux он не существует. Там дескриптор сокета — обычное целое число <code>int</code>, как номер открытого файла. Аналогично <code>INVALID_SOCKET</code> и <code>SOCKET_ERROR</code> — это константы Windows.</p>
+
+  <h3>2.3. Другие функции</h3>
+  <table>
+    <thead><tr><th>Задача</th><th>Windows</th><th>Linux</th></tr></thead>
+    <tbody>
+      <tr><td>Инициализация сети</td><td><code>WSAStartup(...)</code></td><td>не нужна</td></tr>
+      <tr><td>Закрыть сокет</td><td><code>closesocket(s)</code></td><td><code>close(s)</code></td></tr>
+      <tr><td>Код ошибки</td><td><code>WSAGetLastError()</code></td><td><code>errno</code></td></tr>
+      <tr><td>Время с загрузки</td><td><code>GetTickCount()</code></td><td>нет такой функции</td></tr>
+    </tbody>
+  </table>
+  <p>Отдельно про <code>WSAStartup</code>: в Windows перед работой с сокетами надо загрузить библиотеку <code>ws2_32.dll</code>. В Linux сокеты — часть ядра, инициализация не требуется. Поэтому вызов остался, но только под <code>_WIN32</code>.</p>
+
+  <h3>2.4. Ошибка в тексте ошибки</h3>
+  <p>В старом коде было так:</p>
+<pre><code>_status = "Could not receive datagram: " + WSAGetLastError();</code></pre>
+  <p>Слева строковый литерал, справа число. В C++ литерал — это указатель на первый символ, а <code>+ число</code> — это <em>арифметика указателей</em>: компилятор молча сдвигает адрес на N байт и получает мусор. В Windows это компилировалось и давало непонятный текст. В Linux <code>std::string + int</code> — уже ошибка компиляции, поэтому исправление обязательно:</p>
+<pre><code>_status = "Could not receive datagram: " + std::to_string(lastSocketError());</code></pre>
+
+  <h3>2.5. Другой Protobuf</h3>
+  <p>Комплект <code>lib/protobuf_installed</code> — это Windows-бинарники: <code>protoc.exe</code>, библиотеки <code>.a</code>/<code>.lib</code>, собранные MinGW 11.2.1. Linux не умеет ни запускать <code>.exe</code>, ни линковать <code>.a</code> от MinGW. Нужен свой <code>protoc</code> и своя библиотека — они ставятся из apt. Соответственно, <code>egm.pb.cc</code>/<code>egm.pb.h</code> надо сгенерировать заново, потому что сгенерированный код должен совпадать по версии с установленной библиотекой.</p>
+
+  <div class="warn"><strong>Важно:</strong> старый каталог <code>build/</code> содержит Windows-кэш CMake и <code>egm.pb.cc</code> от <code>protoc</code> 3.7.1. Поэтому сборка делается в новом каталоге <code>build-linux</code>, а старый не трогается.</div>
+</section>
+
+<section id="terms">
+  <h2>3. Понятия простыми словами</h2>
+
+  <h3>Сокет</h3>
+  <p>Сокет — это «дверь» в сеть. Программа открывает дверь (<code>socket()</code>), привязывает её к адресу и порту (<code>bind()</code>), затем ждёт письма (<code>recvfrom</code>) и отвечает (<code>sendto</code>). В EGM клиент слушает порт <code>6510</code>, а отвечает не на заранее записанный IP, а на адрес отправителя последней датаграммы.</p>
+  <p>Разница платформ: в Windows «дверь» — это тип <code>SOCKET</code>, который на самом деле беззнаковое целое, а в Linux — обычный файловый дескриптор <code>int</code>. Обе платформы используют одинаковые по смыслу функции, но разные заголовки и разные способы сообщать об ошибке.</p>
+
+  <h3>Сокет и файловый дескриптор</h3>
+  <p>В Linux всё — файл: и открытый документ, и сетевой сокет имеют числовой номер. Поэтому <code>close()</code> умеет закрывать и то, и другое. В Windows сетевые объекты живут отдельно от файлов, поэтому и функция отдельная — <code>closesocket()</code>.</p>
+
+  <h3>errno против WSAGetLastError</h3>
+  <p>Когда функция не сработала, ОС записывает код причины в специальное место. В Linux это глобальная переменная <code>errno</code>, в Windows — результат <code>WSAGetLastError()</code>. Мы спрятали это в маленькую функцию <code>lastSocketError()</code>: остальной код не думает, какая ОС под ним.</p>
+
+  <h3>Монотонное время и метка <code>tm</code></h3>
+  <p>В EGM-сообщении есть поле <code>tm</code> — метка времени в миллисекундах. Её используют, чтобы замечать задержки и потери. <code>GetTickCount()</code> — 32-битный счётчик миллисекунд с момента загрузки Windows; через ≈49,7 суток он переполняется и обнуляется. На Linux аналог — <code>steady_clock</code>, монотонные часы: они не прыгают при смене системного времени.</p>
+
+  <h3><code>#ifdef</code> — условная компиляция</h3>
+  <p>Компилятор видит файл целиком, но препроцессор вырезает куски до компиляции. <code>#ifdef _WIN32</code> означает «этот кусок видит только компилятор под Windows», <code>#else</code> — «а этот только под остальными системами». В итоге один файл содержит два варианта, и каждый компилятор берёт свой.</p>
+
+  <h3>CMake-переменные <code>WIN32</code> и <code>UNIX</code></h3>
+  <p>CMake сам выставляет <code>WIN32</code> на Windows и <code>UNIX</code> на Linux/macOS. Это позволяет описывать сборку одним <code>CMakeLists.txt</code>: «если Windows — ищи Protobuf здесь, если Unix — собери ещё и тест».</p>
+</section>
+
+<section id="files">
+  <h2>4. Изменения по файлам</h2>
+  <p>Во всех фрагментах ниже строки с <span style="color:var(--del)">минусом</span> удалены, со <span style="color:var(--add)">плюсом</span> — добавлены. Остальные строки не менялись.</p>
+
+  <h3>4.1. <code>include/udp_server.h</code></h3>
+  <p><span class="filetag">изменён</span> Заголовок класса. Именно он подключает системные типы, поэтому стал платформенным.</p>
+
+  <h4>Зачем</h4>
+  <p>Класс <code>UdpServer</code> внутри себя хранит сокет, адрес и состояние. Чтобы этот класс компилировался на обеих ОС, нужно:</p>
+  <ol>
+    <li>подключить правильные заголовки;</li>
+    <li>объявить <code>SOCKET</code> и константы ошибок для Linux;</li>
+    <li>сделать тип <code>_size</code> правильным: <code>recvfrom</code> в POSIX требует указатель на <code>socklen_t</code>, а в Windows — на <code>int</code>.</li>
+  </ol>
+
+  <h4>Было</h4>
+<pre class="diff"><code><span class="ctx">#include &lt;string&gt;</span><span class="del">#include &lt;winsock2.h&gt;
+#include &lt;ws2tcpip.h&gt;</span><span class="ctx">
+class UdpServer
+{
+private:
+    WSADATA _wsaData;
+    SOCKET _sock;
+    sockaddr_in _serverAddr, _clientAddr;
+    std::string _status;
+    int _size;</span></code></pre>
+
+  <h4>Стало (строки 6–22)</h4>
+<pre class="diff"><code><span class="add">/* Платформенные заголовки: Windows — winsock, Linux — POSIX-сокеты. */
+#ifdef _WIN32
+#include &lt;winsock2.h&gt;
+#include &lt;ws2tcpip.h&gt;
+#else
+#include &lt;sys/socket.h&gt;
+#include &lt;netinet/in.h&gt;
+#include &lt;arpa/inet.h&gt;
+#include &lt;unistd.h&gt;
+using SOCKET = int;                     // на Linux дескриптор сокета — просто int
+#ifndef INVALID_SOCKET
+#define INVALID_SOCKET (-1)
+#endif
+#ifndef SOCKET_ERROR
+#define SOCKET_ERROR (-1)
+#endif
+#endif</span></code></pre>
+
+  <p>И поля класса (строки 27–37):</p>
+<pre class="diff"><code><span class="del">    WSADATA _wsaData;</span><span class="add">#ifdef _WIN32
+    WSADATA _wsaData;                   // нужен только для WSAStartup/WSACleanup
+#endif</span><span class="ctx">    SOCKET _sock;</span><span class="del">    int _size;</span><span class="add">#ifdef _WIN32
+    int _size;                          // recvfrom/sendto в Windows принимают int*
+#else
+    socklen_t _size;                    // в POSIX — socklen_t*
+#endif</span></code></pre>
+
+  <div class="note"><strong>Почему <code>#ifndef</code> вокруг констант:</strong> <code>INVALID_SOCKET</code> и <code>SOCKET_ERROR</code> уже могут быть объявлены в подключённых заголовках. Повторное <code>#define</code> с другим значением дало бы предупреждение или ошибку, поэтому сначала проверяем, что их нет.</div>
+
+  <h3>4.2. <code>src/udp_server.cpp</code></h3>
+  <p><span class="filetag">изменён</span> Реализация сокета. Здесь 4 правки: заголовки, помощник ошибки, обёртки Winsock и текст ошибки.</p>
+
+  <h4>Было</h4>
+<pre class="diff"><code><span class="del">#include &lt;winsock2.h&gt;
+#include &lt;ws2tcpip.h&gt;</span></code></pre>
+
+  <h4>Стало (строки 1–10)</h4>
+<pre class="diff"><code><span class="add">#ifdef _WIN32
+#include &lt;winsock2.h&gt;
+#include &lt;ws2tcpip.h&gt;
+#else
+#include &lt;sys/socket.h&gt;
+#include &lt;netinet/in.h&gt;
+#include &lt;arpa/inet.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;cerrno&gt;
+#endif</span></code></pre>
+
+  <h4>Новый помощник (строки 18–25)</h4>
+<pre class="diff"><code><span class="add">/* Возвращает код последней ошибки сокета: в Windows — WSAGetLastError(), в Linux — errno. */
+static int lastSocketError()
+{
+#ifdef _WIN32
+    return WSAGetLastError();
+#else
+    return errno;
+#endif
+}</span></code></pre>
+  <p>Зачем: остальной код вызывает одну функцию и получает число. Если завтра появится третья платформа, менять придётся только это место.</p>
+
+  <h4>Конструктор (фрагмент)</h4>
+<pre class="diff"><code><span class="ctx">UdpServer::UdpServer(int portNumber) 
+{</span><span class="add">#ifdef _WIN32</span><span class="ctx">    if (WSAStartup(MAKEWORD(2,2), &amp;_wsaData) != 0)</span><span class="del">    {</span><span class="add">    {
+        ...</span><span class="ctx">    }
+    else
+    {
+        std::cout &lt;&lt; "The Winsok status: " &lt;&lt; _wsaData.szSystemStatus &lt;&lt; std::endl;</span><span class="ctx">    }</span><span class="add">#endif</span></code></pre>
+
+  <p>В Linux блок пропускается целиком, и первая же строка выполняется <code>socket()</code>. Дальше:</p>
+<pre class="diff"><code><span class="del">        std::cout &lt;&lt; "Error at socket: "&lt;&lt; WSAGetLastError()&lt;&lt; std::endl;
+        WSACleanup();</span><span class="add">        std::cout &lt;&lt; "Error at socket: "&lt;&lt; lastSocketError() &lt;&lt; std::endl;
+#ifdef _WIN32
+        WSACleanup();
+#endif</span></code></pre>
+
+  <p>При ошибке привязки:</p>
+<pre class="diff"><code><span class="del">        std::cout &lt;&lt; "socket bind failure: " &lt;&lt; WSAGetLastError() &lt;&lt; std::endl;
+        closesocket(_sock);
+        WSACleanup();</span><span class="add">        std::cout &lt;&lt; "socket bind failure: " &lt;&lt; lastSocketError() &lt;&lt; std::endl;
+#ifdef _WIN32
+        closesocket(_sock);
+        WSACleanup();
+#else
+        close(_sock);
+#endif</span></code></pre>
+
+  <p>Деструктор:</p>
+<pre class="diff"><code><span class="ctx">UdpServer::~UdpServer()
+{</span><span class="add">#ifdef _WIN32</span><span class="ctx">    closesocket(_sock);
+    WSACleanup();</span><span class="add">#else
+    close(_sock);
+#endif</span><span class="ctx">}</span></code></pre>
+
+  <p>И текст ошибки в <code>read()</code>/<code>write()</code>:</p>
+<pre class="diff"><code><span class="del">        _status = "Could not receive datagram: " + WSAGetLastError();
+        _status = "Could not receive datagram." + WSAGetLastError();</span><span class="add">        _status = "Could not receive datagram: " + std::to_string(lastSocketError());
+        _status = "Could not receive datagram." + std::to_string(lastSocketError());</span></code></pre>
+
+  <div class="warn"><strong>Не исправлено намеренно:</strong> в <code>make_addr()</code> осталась строка <code>memset(&amp;_serverAddr, sizeof(_serverAddr), 0);</code> — у <code>memset</code> переставлены аргументы, поэтому обнуляется 0 байт вместо 16. Это чужая ошибка, к порту не относится; на поведение она не влияет, потому что <code>family</code>, <code>addr</code> и <code>port</code> задаются следующими строками. Исправлять — отдельным согласованным шагом.</div>
+
+  <h3>4.3. <code>include/platform_time.h</code></h3>
+  <p><span class="pill">новый</span> <span class="filetag">25 строк</span> Маленький заголовок с одной функцией. Нужен, потому что <code>GetTickCount()</code> есть только в Windows.</p>
+
+  <h4>Полный файл</h4>
+<pre><code class="diff"><span class="add">#ifndef PLATFORM_TIME_H
+#define PLATFORM_TIME_H
+
+/* Единая функция метки времени в миллисекундах для Windows и Linux. */
+#ifdef _WIN32
+#include &lt;windows.h&gt;
+
+inline unsigned long now_ms()
+{
+    return GetTickCount();              // монотонные миллисекунды с момента старта Windows
+}
+#else
+#include &lt;chrono&gt;
+
+inline unsigned long now_ms()
+{
+    using namespace std::chrono;
+    return static_cast&lt;unsigned long&gt;(
+        duration_cast&lt;milliseconds&gt;(steady_clock::now().time_since_epoch()).count());
+}
+#endif
+
+#endif /* PLATFORM_TIME_H */</span></code></pre>
+
+  <p><strong>Как это читать.</strong> <code>steady_clock::now()</code> даёт текущий момент. <code>time_since_epoch()</code> — сколько прошло с условного нуля. <code>duration_cast&lt;milliseconds&gt;</code> переводит в миллисекунды. <code>.count()</code> достаёт число, <code>static_cast&lt;unsigned long&gt;</code> приводит к тому же типу, что возвращает <code>GetTickCount()</code>. В итоге обе платформы дают «сколько-то миллисекунд», и тип поля <code>tm</code> (<code>uint32</code>) принимает его одинаково.</p>
+
+  <div class="note"><strong>Почему <code>inline</code>:</strong> заголовок подключается в нескольких .cpp. Без <code>inline</code> линковщик получил бы несколько одинаковых определений функции и выдал ошибку.</div>
+
+  <h3>4.4. <code>src/main_one_joint_move.cpp</code></h3>
+  <p><span class="filetag">изменён</span> Ровно две строки. Логика управления не менялась.</p>
+<pre class="diff"><code><span class="ctx">#include "logging_data.h"
+#include "udp_server.h"</span><span class="add">#include "platform_time.h" // переносимая метка времени вместо GetTickCount()</span><span class="ctx">...</span><span class="del">    pHeader-&gt;set_tm(GetTickCount());// временная метка, например для мониторинга задержек</span><span class="add">    pHeader-&gt;set_tm(now_ms());// временная метка, например для мониторинга задержек</span></code></pre>
+  <p>Смысл: контроллеру по-прежнему уходит своя метка времени в миллисекундах, просто теперь она берётся из переносимой функции.</p>
+
+  <h3>4.5. <code>examples/main_one_joint_move_feedback.cpp</code></h3>
+  <p><span class="filetag">изменён</span> Вариант с журналом обратной связи. В нём был безусловный <code>#include &lt;windows.h&gt;</code>, из-за которого файл вообще не собирался на Linux.</p>
+<pre class="diff"><code><span class="ctx">#include "egm.pb.h"
+#include "udp_server.h"</span><span class="del">#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include &lt;windows.h&gt;</span><span class="add">#include "platform_time.h" // now_ms() вместо GetTickCount(): работает и на Linux</span><span class="ctx">...
+-    pHeader-&gt;set_tm(GetTickCount());</span>
+<span class="add">+    pHeader-&gt;set_tm(now_ms());</span></code></pre>
+  <p>Заодно исчезла необходимость в <code>WIN32_LEAN_AND_MEAN</code>: этот макрос был нужен только чтобы <code>windows.h</code> не тянул лишние заголовки.</p>
+
+  <h3>4.6. <code>CMakeLists.txt</code></h3>
+  <p><span class="filetag">изменён</span> Два места: поиск Protobuf и новая цель теста.</p>
+
+  <h4>Поиск Protobuf</h4>
+<pre class="diff"><code><span class="ctx">#set(CMAKE_PREFIX_PATH  "C:/Cpp_Projects/Protobuf_GCC_Eclipse/protobuf_installed")</span><span class="del">set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_SOURCE_DIR}/lib/protobuf_installed)</span><span class="add">if(WIN32)
+    # На Windows используется готовый комплект Protobuf из lib/protobuf_installed.
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_SOURCE_DIR}/lib/protobuf_installed)
+endif()
+# На Linux Protobuf берётся системный (пакеты protobuf-compiler и libprotobuf-dev).</span></code></pre>
+  <p><strong>Зачем:</strong> <code>CMAKE_PREFIX_PATH</code> — это подсказка «где искать библиотеку». Если на Linux оставить путь к Windows-комплекту, <code>find_package(Protobuf)</code> найдёт <code>protoc.exe</code> и заголовки, которые Linux-компилятор не поймёт. Теперь подсказка даётся только под Windows, а на Linux поиск идёт по стандартным системным путям.</p>
+
+  <h4>Новая цель</h4>
+<pre class="diff"><code><span class="ctx">if(WIN32)
+    target_link_libraries(one_joint_move_feedback wsock32 ws2_32)
+endif()</span><span class="add">
+# Offline-проверка на Linux: имитация контроллера по UDP на localhost, без RobotStudio.
+if(UNIX)
+    add_executable(
+        loopback_test
+        examples/loopback_test.cpp
+        ${PROTO_SRCS}
+        ${PROTO_HDRS}
+    )
+    target_link_libraries(loopback_test ${Protobuf_LIBRARIES})
+    target_include_directories(loopback_test PUBLIC ${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_BINARY_DIR})
+endif()</span></code></pre>
+  <p>Цель собирается только на Unix: на Windows её смысл теряется, там для проверки есть настоящий контроллер RobotStudio. <code>${PROTO_SRCS}</code> и <code>${PROTO_HDRS}</code> — это сгенерированные <code>egm.pb.cc/h</code>, без них тест не знает структуру сообщений.</p>
+
+  <h3>4.7. <code>examples/loopback_test.cpp</code></h3>
+  <p><span class="pill">новый</span> <span class="filetag">139 строк</span> Offline-тест: программа ведёт себя как контроллер.</p>
+
+  <h4>Идея</h4>
+  <p>Клиент ждёт пакет на порту <code>6510</code> и отвечает на адрес отправителя. Значит, можно написать «фальшивого контроллера», который отправит корректный <code>EgmRobot</code> самому себе через localhost и проверит, что ответ разбирается как <code>EgmSensor</code> с нужными полями. Так проверяется весь путь «приём → разбор → сборка ответа → сериализация → отправка» без RobotStudio.</p>
+
+  <h4>Ключевые строки</h4>
+<pre class="diff"><code><span class="ctx">static const int kPort = 6510;        // порт, который слушает клиент
+static const int kPackets = 3;        // сколько пакетов достаточно для проверки</span>
+<span class="add">...
+        robot.mutable_header()-&gt;set_seqno(static_cast&lt;unsigned int&gt;(i));
+        robot.mutable_header()-&gt;set_tm(1000u + static_cast&lt;unsigned int&gt;(i));
+        robot.mutable_header()-&gt;set_mtype(EgmHeader_MessageType_MSGTYPE_DATA);
+
+        EgmJoints* joints = robot.mutable_feedback()-&gt;mutable_joints();
+        for (int j = 0; j &lt; 6; ++j)
+        {
+            joints-&gt;add_joints(10.0 * (j + 1)); // условные измеренные значения
+        }</span></code></pre>
+
+  <p>Отправка и приём с таймаутом (строки 68–77):</p>
+<pre><code>if (sendto(sock, request.data(), request.size(), 0,
+           reinterpret_cast&lt;sockaddr*&gt;(&amp;target), sizeof(target)) &lt; 0) ...
+...
+const ssize_t received = recvfrom(sock, reply, sizeof(reply), 0, nullptr, nullptr);</code></pre>
+
+  <p>Проверки ответа (строки 101–116):</p>
+<pre><code>if (header.mtype() != EgmHeader_MessageType_MSGTYPE_CORRECTION) ... // клиент обязан отвечать CORRECTION
+if (!sensor.has_planned() || !sensor.planned().has_joints() ||
+    sensor.planned().joints().joints_size() != 6) ...              // и передавать 6 суставов</code></pre>
+
+  <p>Итог печатается одной строкой: <code>ИТОГ: все 3 обмена успешны</code> или <code>ИТОГ: ошибок N из 3</code>, код возврата 0/1 — удобно для автоматических проверок.</p>
+
+  <div class="warn"><strong>Чего тест не доказывает:</strong> он не проверяет RAPID, режим <code>\Joint</code>, реальные координаты и движение робота. Он доказывает только, что Linux-сборка правильно принимает, разбирает и отвечает на EGM-датаграммы.</div>
+</section>
+
+<section id="cmake">
+  <h2>5. Сборка и CMake</h2>
+  <p>Порядок для Linux (из каталога <code>VLA+EGM/Egm/Egm</code>):</p>
+<pre><code>sudo apt install -y protobuf-compiler libprotobuf-dev
+cmake -S . -B build-linux
+cmake --build build-linux</code></pre>
+
+  <table>
+    <thead><tr><th>Что делает</th><th>Почему именно так</th></tr></thead>
+    <tbody>
+      <tr><td><code>apt install</code></td><td>Даёт <code>protoc</code> (компилятор .proto) и <code>libprotobuf-dev</code> (заголовки и библиотека)</td></tr>
+      <tr><td><code>-S . -B build-linux</code></td><td>Новый каталог сборки: старый <code>build/</code> содержит Windows-кэш, его нельзя использовать</td></tr>
+      <tr><td><code>--build</code></td><td>Генерирует <code>egm.pb.cc/h</code> и собирает три цели</td></tr>
+    </tbody>
+  </table>
+
+  <p>После сборки в <code>bin/</code> появятся:</p>
+  <ul>
+    <li><code>one_joint_move</code> — исходный пример;</li>
+    <li><code>one_joint_move_feedback</code> — вариант с журналом обратной связи;</li>
+    <li><code>loopback_test</code> — offline-проверка.</li>
+  </ul>
+
+  <div class="note"><strong>Почему на Linux другая версия Protobuf:</strong> Ubuntu 24.04 даёт 3.21.12, а Windows-комплект — 3.7.1. <code>egm.proto</code> написан на <code>proto2</code>, и обе версии его понимают. Но сгенерированный код должен соответствовать установленной библиотеке, поэтому <code>egm.pb.cc/h</code> генерируются заново в <code>build-linux</code>, а не берутся из старого <code>build/</code>.</div>
+
+  <h4>Как проверить обмен без робота</h4>
+  <p>В двух терминалах:</p>
+<pre><code># терминал 1: клиент ждёт пакеты
+./bin/one_joint_move
+
+# терминал 2: имитация контроллера
+./bin/loopback_test</code></pre>
+  <p>Клиент спросит имя журнала и будет ждать. Тест отправит 3 пакета и напечатает результат по каждому.</p>
+</section>
+
+<section id="loopback">
+  <h2>6. Offline-тест без робота: что это даёт</h2>
+  <p>Тест закрывает важный пробел: раньше «работает» означало «мы увидели, что робот шевельнулся». Теперь есть проверка без робота, которую можно повторять сколько угодно.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4 style="margin-top:0;color:var(--add)">Проверяется</h4>
+      <ul>
+        <li>сокет открывается и слушает 6510;</li>
+        <li>входящие байты разбираются как <code>EgmRobot</code>;</li>
+        <li>ответ собирается как <code>EgmSensor</code>;</li>
+        <li><code>mtype = CORRECTION</code>;</li>
+        <li>в <code>planned.joints</code> шесть значений;</li>
+        <li>сериализация и отправка проходят без ошибок.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;color:var(--del)">Не проверяется</h4>
+      <ul>
+        <li>реальная ячейка и RAPID;</li>
+        <li>правильность режима <code>\Joint</code>/<code>\Pose</code>;</li>
+        <li>достижение позы роботом;</li>
+        <li>задержки и потери в сети с контроллером.</li>
+      </ul>
+    </div>
+  </div>
+
+  <p>Это ровно та проверка, которую план называл «offline-проверки»: она ловит ошибки протокола и сборки, но не подменяет эксперимент в симуляции.</p>
+</section>
+
+<section id="untouched">
+  <h2>7. Что осталось как было</h2>
+  <table>
+    <thead><tr><th>Файл</th><th>Почему не тронут</th></tr></thead>
+    <tbody>
+      <tr><td><code>egm.proto</code></td><td>Схема сообщений не зависит от ОС</td></tr>
+      <tr><td><code>include/logging_data.h</code></td><td>Использует только стандартную библиотеку C++, переносится как есть</td></tr>
+      <tr><td><code>src/1main_one_joint_move.cpp0</code></td><td>Исходный файл преподавателя, менять нельзя</td></tr>
+      <tr><td><code>lib/protobuf_installed</code>, <code>mingw64</code></td><td>Windows-комплекты, нужны для Windows-сборки</td></tr>
+      <tr><td><code>build/</code></td><td>Старый Windows-кэш, сохранён для истории</td></tr>
+    </tbody>
+  </table>
+
+  <p>При этом известные дефекты исходного кода не исчезли — порт их не касается:</p>
+  <ul>
+    <li><code>logging_data.h</code> удаляет файл журнала с тем же именем (<code>remove()</code>) без подтверждения;</li>
+    <li>в очередь журнала передаётся <code>tuple&lt;char*, int&gt;</code> с указателем на общий буфер — возможна гонка данных;</li>
+    <li>в <code>main_one_joint_move.cpp</code> результат <code>ParseFromArray</code> не проверяется;</li>
+    <li><code>memset</code> с переставленными аргументами в <code>make_addr</code>.</li>
+  </ul>
+  <p>Их исправление — отдельный этап, чтобы не смешивать портирование с изменением поведения.</p>
+</section>
+
+<section id="check">
+  <h2>8. Чек-лист и самопроверка</h2>
+
+  <h3>Что уже сделано</h3>
+  <div class="checklist" id="checklist">
+    <label><input type="checkbox" data-key="c1"> Платформенные заголовки в <code>udp_server.h</code></label>
+    <label><input type="checkbox" data-key="c2"> POSIX-ветка сокета в <code>udp_server.cpp</code></label>
+    <label><input type="checkbox" data-key="c3"> <code>now_ms()</code> в отдельном заголовке</label>
+    <label><input type="checkbox" data-key="c4"> Замена <code>GetTickCount()</code> в двух программах</label>
+    <label><input type="checkbox" data-key="c5"> CMake: Protobuf по платформе</label>
+    <label><input type="checkbox" data-key="c6"> CMake: цель <code>loopback_test</code></label>
+    <label><input type="checkbox" data-key="c7"> Offline-тест написан</label>
+  </div>
+  <div class="progress"><i id="bar"></i></div>
+  <p id="barText" style="color:var(--muted);font-size:.9rem;margin-top:0"></p>
+
+  <h3>Что ещё не сделано</h3>
+  <div class="checklist" id="todo">
+    <label><input type="checkbox" data-key="t1"> Установить <code>protobuf-compiler</code> и <code>libprotobuf-dev</code></label>
+    <label><input type="checkbox" data-key="t2"> Собрать в <code>build-linux</code></label>
+    <label><input type="checkbox" data-key="t3"> Прогнать <code>loopback_test</code></label>
+    <label><input type="checkbox" data-key="t4"> Проверить обмен с виртуальным контроллером на Windows-ПК</label>
+    <label><input type="checkbox" data-key="t5"> Обновить <code>AGENTS.md</code> разделом про Linux</label>
+  </div>
+
+  <h3>Вопросы для самопроверки</h3>
+
+  <details class="interactive">
+    <summary>1. Почему нельзя было просто оставить <code>#include &lt;winsock2.h&gt;</code>?</summary>
+    <p>На Linux такого заголовка нет. Компилятор остановится на первой же строке, не дойдя до логики. Нужны системные заголовки POSIX: <code>sys/socket.h</code>, <code>netinet/in.h</code>, <code>arpa/inet.h</code>, <code>unistd.h</code>.</p>
+  </details>
+
+  <details class="interactive">
+    <summary>2. Зачем <code>std::to_string</code>, если в Windows работало без него?</summary>
+    <p>Без него <code>"текст" + число</code> — это сдвиг указателя на число байт, то есть мусорный адрес. В Windows это компилировалось как арифметика указателей, в Linux — ошибка типов. <code>std::to_string</code> превращает число в строку по-настоящему.</p>
+  </details>
+
+  <details class="interactive">
+    <summary>3. Почему <code>_size</code> имеет разный тип?</summary>
+    <p><code>recvfrom</code> в POSIX принимает <code>socklen_t*</code>, а в Winsock — <code>int*</code>. Если оставить <code>int</code>, Linux-компилятор не примет указатель. Поэтому тип выбирается через <code>#ifdef</code>, и никаких опасных приведений типов не нужно.</p>
+  </details>
+
+  <details class="interactive">
+    <summary>4. Зачем нужен <code>loopback_test</code>, если всё равно есть RobotStudio?</summary>
+    <p>Во-первых, RobotStudio теперь на другой машине, и проверять каждую мелочь на нём долго. Во-вторых, тест ловит ошибки протокола и сборки мгновенно и без робота. В-третьих, он не требует RAPID и режима движения, поэтому проверяет именно транспорт и сообщения.</p>
+  </details>
+
+  <details class="interactive">
+    <summary>5. Почему сборка не в старом <code>build/</code>?</summary>
+    <p>Там лежит <code>CMakeCache.txt</code> от Windows-сборки и <code>egm.pb.cc/h</code>, сгенерированные <code>protoc</code> 3.7.1. CMake будет искать Windows-компилятор и Windows-библиотеки. Отдельный каталог <code>build-linux</code> исключает путаницу.</p>
+  </details>
+</section>
+
+<section id="glossary">
+  <h2>9. Словарь терминов</h2>
+  <table>
+    <thead><tr><th>Термин</th><th>Простое объяснение</th></tr></thead>
+    <tbody>
+      <tr><td>Winsock</td><td>Сетевая библиотека Windows; отсюда <code>winsock2.h</code>, <code>WSAStartup</code>, <code>closesocket</code></td></tr>
+      <tr><td>POSIX-сокеты</td><td>Стандартные сокеты Unix/Linux: <code>socket</code>, <code>bind</code>, <code>recvfrom</code>, <code>sendto</code>, <code>close</code></td></tr>
+      <tr><td>Дескриптор</td><td>Числовой номер открытого объекта (файла, сокета) в Linux</td></tr>
+      <tr><td><code>errno</code></td><td>Переменная, куда Linux записывает код последней ошибки</td></tr>
+      <tr><td><code>socklen_t</code></td><td>Тип для длины адреса сокета в POSIX</td></tr>
+      <tr><td><code>steady_clock</code></td><td>Монотонные часы C++: идут только вперёд, не зависят от смены системного времени</td></tr>
+      <tr><td>Монотонность</td><td>Свойство времени не прыгать назад при переводе часов</td></tr>
+      <tr><td><code>#ifdef</code></td><td>Условная компиляция: кусок кода включается только для указанной платформы</td></tr>
+      <tr><td>Protobuf</td><td>Формат бинарной сериализации; <code>egm.proto</code> описывает сообщения, <code>protoc</code> генерирует C++-классы</td></tr>
+      <tr><td>Датаграмма</td><td>Один UDP-пакет; для EGM — один <code>EgmRobot</code> или <code>EgmSensor</code></td></tr>
+      <tr><td>Loopback</td><td>Обмен по адресу <code>127.0.0.1</code>: программа общается сама с собой</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer>
+  <p>Документ описывает портирование клиента EGM на Linux: файлы, изменения, причины и способ проверки. Сборка и эксперименты на момент написания не выполнялись — в документе отдельно указано, что подтверждено, а что нет.</p>
+</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  // Подсветка активного пункта меню при прокрутке
+  const links = Array.from(document.querySelectorAll('#toc a'));
+  const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  sections.forEach(s => observer.observe(s));
+
+  // Сохранение отметок в localStorage (локально, без сервера)
+  const boxes = Array.from(document.querySelectorAll('.checklist input[type=checkbox]'));
+  const bar = document.getElementById('bar');
+  const barText = document.getElementById('barText');
+  function refresh() {
+    const done = boxes.filter(b => b.checked).length;
+    const pct = boxes.length ? Math.round(done * 100 / boxes.length) : 0;
+    bar.style.width = pct + '%';
+    barText.textContent = 'Отмечено ' + done + ' из ' + boxes.length + ' (' + pct + '%)';
+  }
+  boxes.forEach(b => {
+    const key = 'egm-linux-port-' + b.dataset.key;
+    b.checked = localStorage.getItem(key) === '1';
+    b.addEventListener('change', () => {
+      localStorage.setItem(key, b.checked ? '1' : '0');
+      refresh();
+    });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

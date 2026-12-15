@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Практикум: самостоятельно написать управление EGM по Z</title>
+<style>
+:root {
+  --bg:#f7f8fa; --paper:#fff; --ink:#20252b; --muted:#5f6873;
+  --line:#d9dee5; --blue:#145dbf; --blue-soft:#eef5ff;
+  --green:#167246; --green-soft:#eef9f2; --amber:#9a5b00;
+  --amber-soft:#fff7e8; --red:#a63232; --code:#f1f3f5;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",Arial,sans-serif}
+header{background:#172b4d;color:white;padding:34px 20px}
+header .wrap,main{max-width:1000px;margin:auto}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:0 0 12px}
+header p{max-width:800px;margin:8px 0;color:#e3ebf7}
+main{padding:24px 20px 80px}
+h2{font-size:25px;line-height:1.3;margin:46px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h3{font-size:19px;margin:28px 0 8px}
+p{margin:10px 0}
+ul,ol{padding-left:24px}
+li{margin:6px 0}
+a{color:var(--blue)}
+code,pre,textarea{font-family:Consolas,"Cascadia Mono",monospace}
+code{font-size:.92em;background:#edf0f3;padding:2px 5px;border-radius:4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code);border:1px solid var(--line);
+  border-left:4px solid var(--blue);padding:14px 16px;border-radius:6px;font-size:14px;line-height:1.55}
+.hero-grid,.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card,.box,.stage{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:15px 17px}
+.card h3,.stage h3{margin-top:0}
+.box{margin:16px 0}
+.blue{background:var(--blue-soft);border-left:5px solid var(--blue)}
+.green{background:var(--green-soft);border-left:5px solid var(--green)}
+.amber{background:var(--amber-soft);border-left:5px solid var(--amber)}
+.red{background:#fff1f1;border-left:5px solid var(--red)}
+.muted{color:var(--muted)}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;background:#e9eef5;color:#34445a;font-size:12px;font-weight:700}
+.toc{background:white;border:1px solid var(--line);padding:17px 22px;border-radius:9px}
+.toc ol{columns:2;column-gap:40px}
+.toc li{break-inside:avoid}
+.flow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px 0}
+.node{padding:11px 15px;border:1px solid #c8d6e8;border-radius:8px;background:#fff;text-align:center;font-weight:650}
+.arrow{font-size:22px;color:var(--muted)}
+.stage{margin:17px 0;padding:0;overflow:hidden}
+.stage summary{cursor:pointer;list-style:none;padding:16px 18px;font-size:18px;font-weight:700;background:#fff}
+.stage summary::-webkit-details-marker{display:none}
+.stage summary:before{content:"＋";color:var(--blue);font-weight:800;margin-right:10px}
+.stage[open] summary:before{content:"−"}
+.stage-body{padding:0 19px 20px;border-top:1px solid var(--line)}
+.check{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+.check input{margin-top:6px;accent-color:var(--green);transform:scale(1.15)}
+.hint,.answer{border:1px solid var(--line);border-radius:7px;margin:12px 0;background:#fff}
+.hint summary,.answer summary{cursor:pointer;padding:10px 13px;font-weight:650;color:var(--blue)}
+.hint div,.answer div{padding:0 13px 12px}
+.answer{border-color:#a8d7b9;background:var(--green-soft)}
+.answer summary{color:var(--green)}
+.quiz{margin:12px 0;padding:14px;background:white;border:1px solid var(--line);border-radius:8px}
+.quiz label{display:block;margin:7px 0;cursor:pointer}
+.quiz button,button{border:0;border-radius:6px;padding:9px 14px;background:var(--blue);color:white;font-weight:650;cursor:pointer}
+.quiz button:hover,button:hover{filter:brightness(.94)}
+.result{font-weight:700;margin-left:10px}
+textarea{width:100%;min-height:90px;padding:10px;border:1px solid #b8c2ce;border-radius:6px;background:#fff;font-size:14px}
+.progress-wrap{position:sticky;top:0;background:rgba(247,248,250,.96);padding:10px 0;z-index:3;border-bottom:1px solid var(--line)}
+progress{width:min(500px,65%);height:14px;vertical-align:middle;accent-color:var(--green)}
+.small{font-size:14px;color:var(--muted)}
+.danger-text{font-weight:700;color:var(--red)}
+table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+th{background:#eef1f5}
+.checkpoint{counter-reset:item}
+.checkpoint li{list-style:none;position:relative;padding-left:32px}
+.checkpoint li:before{counter-increment:item;content:counter(item);position:absolute;left:0;top:1px;
+  width:22px;height:22px;text-align:center;border-radius:50%;background:#dce9fb;color:#174b91;font-weight:700}
+footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media(max-width:700px){.hero-grid,.grid2{grid-template-columns:1fr}.toc ol{columns:1}main{padding-left:14px;padding-right:14px}}
+@media print{.progress-wrap,button{display:none}details.stage:not([open]) .stage-body{display:block}body{background:white}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="tag">УЧЕБНАЯ ПРАКТИКА · ТОЛЬКО ВИРТУАЛЬНЫЙ КОНТРОЛЛЕР</span>
+    <h1>Самостоятельно написать EGM-управление по Z</h1>
+    <p>Практикум ведёт от постановки задачи к понятному плану кода: измерить исходную позу, подняться по Z, вернуться, проверить обратную связь и корректно завершить цикл. Код пишешь ты; на каждом этапе есть цель, подсказки и критерий проверки.</p>
+  </div>
+</header>
+<main>
+
+<div class="progress-wrap">
+  <strong>Мой прогресс:</strong>
+  <progress id="overallProgress" max="100" value="0"></progress>
+  <span id="progressText">0%</span>
+  <button type="button" id="resetProgress" style="float:right">Сбросить отметки</button>
+</div>
+
+<section class="box blue">
+  <strong>Цель практикума</strong>
+  <p>Ты должен сам спроектировать и написать программу для <strong>одного цикла в RobotStudio</strong>:</p>
+  <p style="text-align:center;font-size:18px"><code>исходная поза → +Z → исходная поза → безопасное завершение</code></p>
+  <p>При этом <code>x</code>, <code>y</code> и ориентация сохраняются, а успешность проверяется по измеренной обратной связи, а не только «на глаз».</p>
+</section>
+
+<div class="hero-grid">
+  <div class="card">
+    <h3>Что ты в итоге напишешь</h3>
+    <ul>
+      <li>понятное описание требований и ограничений;</li>
+      <li>конечный автомат для одного цикла;</li>
+      <li>формулу плавной траектории по Z;</li>
+      <li>сборку и разбор сообщений EGM;</li>
+      <li>проверки и журнал команд/обратной связи;</li>
+      <li>сценарий проверки в виртуальном контроллере.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Чего практикум не делает за тебя</h3>
+    <ul>
+      <li>не подставляет неизвестные параметры кадров или RAPID;</li>
+      <li>не выдаёт полностью готовую программу для вставки;</li>
+      <li>не разрешает запуск на реальном роботе;</li>
+      <li>не считает визуальное движение доказательством точности.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="box amber">
+  <strong>Правило безопасности:</strong> все упражнения выполняются только в виртуальной ячейке. Амплитуду, скорость, кадр координат, режим RAPID и поведение при потере пакета нужно сначала проверить по фактической конфигурации и согласовать с руководителем. Если что-то неизвестно — не угадывай, остановись и уточни.
+</div>
+
+<nav class="toc">
+<strong>План практикума</strong>
+<ol>
+  <li><a href="#start">0. Подготовить рабочее место</a></li>
+  <li><a href="#spec">1. Записать задачу до кода</a></li>
+  <li><a href="#frames">2. Понять систему координат</a></li>
+  <li><a href="#state">3. Спроектировать состояния цикла</a></li>
+  <li><a href="#trajectory">4. Посчитать траекторию</a></li>
+  <li><a href="#messages">5. Спроектировать EGM-сообщения</a></li>
+  <li><a href="#function">6. Написать функцию формирования команды</a></li>
+  <li><a href="#loop">7. Встроить её в UDP-цикл</a></li>
+  <li><a href="#feedback">8. Добавить обратную связь и журнал</a></li>
+  <li><a href="#offline">9. Проверить без движения</a></li>
+  <li><a href="#simulation">10. Проверить один цикл в симуляции</a></li>
+  <li><a href="#defense">11. Подготовиться объяснить результат</a></li>
+  <li><a href="#skeleton">Рабочий скелет с TODO</a></li>
+  <li><a href="#quiz">Мини-викторина</a></li>
+</ol>
+</nav>
+
+<h2 id="start">0. Подготовить рабочее место — ничего не менять</h2>
+<p>Перед написанием нового варианта отдели исходный пример преподавателя от своей работы.</p>
+<ol class="checkpoint">
+  <li>Уточни, где находится исходный <code>main_one_joint_move.cpp</code>, который уже собирался.</li>
+  <li>Найди файл/цель сборки, с которой получилось вертикальное движение. Запиши точный путь и дату изменения.</li>
+  <li>Сохрани исходный вариант отдельно способом, который согласован с руководителем. Не перезаписывай оригинал.</li>
+  <li>Проверь <code>CMakeLists.txt</code>: в проекте используется поиск <code>src/*.cpp</code> для одной цели. Если добавлять второй файл с ещё одним <code>main()</code>, возможен конфликт линковки. Перед добавлением отдельного исходника сначала реши, как проект будет разделён на исполняемые цели.</li>
+  <li>Зафиксируй, что проверяешь только виртуальный контроллер RobotStudio.</li>
+</ol>
+<div class="box red"><strong>Стоп-сигналы:</strong> неизвестный IP/порт, непонятный кадр, ошибка EGM, неожиданный суставной поворот или возможность соединения с физическим роботом. Не продолжай запуск до выяснения причины.</div>
+<label class="check"><input type="checkbox" data-check="start1"> Я знаю, какой именно исходник и executable соответствуют проверенному движению.</label>
+<label class="check"><input type="checkbox" data-check="start2"> Я не буду менять оригинальный исходник преподавателя без копии и согласования.</label>
+
+<h2 id="spec">1. Записать задачу до кода</h2>
+<p>Код не должен первым решать, что значит «вверх». Сначала задача описывается словами и числами. Заполни рабочие значения только после согласования с руководителем и сверки виртуальной ячейки.</p>
+<table>
+<tr><th>Параметр</th><th>Твоё значение</th><th>Откуда взять</th></tr>
+<tr><td>Среда</td><td>Виртуальная ячейка; реальный робот не подключён</td><td>Условие проекта</td></tr>
+<tr><td>Исходная поза</td><td><textarea placeholder="Как получаешь начальную позу? Из feedback? Из RAPID?"></textarea></td><td>Проверенная конфигурация и руководитель</td></tr>
+<tr><td>Смысл «вверх»</td><td><textarea placeholder="Например: +Z в конкретном кадре. Как это подтверждено?"></textarea></td><td>RAPID, кадр коррекции и согласование</td></tr>
+<tr><td>Амплитуда ΔZ</td><td><textarea placeholder="Запиши согласованную амплитуду и единицы (мм)"></textarea></td><td>Руководитель; начать с малого значения только в симуляции</td></tr>
+<tr><td>Длительность движения</td><td><textarea placeholder="Время вверх и возврата, в секундах"></textarea></td><td>Скорость/ограничения EGM и учебный сценарий</td></tr>
+<tr><td>Условие успеха</td><td><textarea placeholder="Допуск по Z, возврат к исходной позе, состояния контроллера"></textarea></td><td>Критерии руководителя и измерения</td></tr>
+<tr><td>Завершение</td><td><textarea placeholder="Что RAPID делает после возврата? Как безопасно прекращается обмен?"></textarea></td><td>Фактический модуль RAPID и тест симуляции</td></tr>
+</table>
+<div class="box blue"><strong>Почему начинаем с требований?</strong> Число <code>z = z0 + 20</code> само по себе не означает «вверх»: единица — мм, но направление зависит от координатного кадра. Если кадр неизвестен, знак «плюс» нельзя выбирать наугад.</div>
+<label class="check"><input type="checkbox" data-check="spec1"> Для каждого числа известны единицы и источник.</label>
+<label class="check"><input type="checkbox" data-check="spec2"> Я понимаю, что событие «вернуться в исходную позу» и остановка EGM — разные вещи.</label>
+
+<h2 id="frames">2. Понять систему координат и режим RAPID</h2>
+<p>Для декартова перемещения необходим pose-режим. Суставной вариант из исходного примера заполняет <code>planned.joints</code>; движение инструмента по Z использует <code>planned.cartesian</code>.</p>
+<div class="flow">
+  <div class="node">RAPID готовит pose EGM<br><code>EGMSetupUC ... \Pose</code></div>
+  <div class="arrow">→</div>
+  <div class="node">Активирует позу<br><code>EGMActPose</code></div>
+  <div class="arrow">→</div>
+  <div class="node">Запускает обмен<br><code>EGMRunPose</code></div>
+  <div class="arrow">↔</div>
+  <div class="node">C++ шлёт<br><code>planned.cartesian</code></div>
+</div>
+<p>Это названия режимов, а не готовый RAPID-модуль. Точные аргументы и кадры зависят от ячейки, версии RobotWare и шаблона, согласованного с руководителем.</p>
+<details class="hint"><summary>Подсказка: что найти в RAPID до написания команды?</summary><div>
+<ul><li>какая инструкция выбирает pose guidance;</li><li>какой Tool и WorkObject применяются;</li><li>что назначено как correction frame и sensor frame;</li><li>как RAPID выходит из EGM после одного цикла;</li><li>что происходит при пропуске ответного пакета.</li></ul>
+</div></details>
+<details class="answer"><summary>Контрольная мысль</summary><div>
+<p>C++ и RAPID обязаны говорить на одном «языке режима». Нельзя отправить Cartesian-команду в сессию, настроенную на Joint, и ожидать корректного движения. Для координаты Z важны не только миллиметры, но и именно тот кадр, относительно которого ABB интерпретирует позицию.</p>
+</div></details>
+<label class="check"><input type="checkbox" data-check="frame1"> Я нашёл подтверждение pose-режима и параметров кадра именно в текущей виртуальной ячейке.</label>
+
+<h2 id="state">3. Спроектировать состояния цикла</h2>
+<p>Не начинай с арифметики. Сначала нарисуй, в каком состоянии находится программа. Удобны пять состояний:</p>
+<table>
+<tr><th>Состояние</th><th>Что означает</th><th>Что делает программа на новом входящем пакете</th></tr>
+<tr><td><code>WAIT_START</code></td><td>ещё не начали движение</td><td>проверить состояние/feedback и зафиксировать начальную позу</td></tr>
+<tr><td><code>MOVE_UP</code></td><td>идём к <code>z0 + ΔZ</code></td><td>сформировать очередную точку восходящей траектории</td></tr>
+<tr><td><code>MOVE_BACK</code></td><td>возвращаемся</td><td>сформировать точку от верхней позиции к <code>z0</code></td></tr>
+<tr><td><code>FINISH</code></td><td>цикл выполнен</td><td>завершить способом, предусмотренным RAPID-сценарием</td></tr>
+<tr><td><code>FAULT</code></td><td>плохой пакет/некорректное состояние</td><td>не продолжать слепо; выполнить согласованный способ остановки и записать причину</td></tr>
+</table>
+<p>Состояние меняется только по чёткому условию: например, шаги траектории закончились; измеренная поза вошла в допуск; пришёл неправильный пакет. Не делай переход только потому, что «прошло примерно столько-то секунд», если обратная связь показывает, что робот ещё не достиг цели.</p>
+<div class="box amber"><strong>Важное уточнение про «перестать слать»:</strong> нельзя молча прекратить UDP-ответы, пока не выяснено, как именно текущий RAPID обрабатывает окончание EGM. Потеря пакетов может выглядеть для контроллера как связь оборвалась. Завершение должно быть проверено в симуляции и согласовано с RAPID-сценарием.</div>
+<textarea placeholder="Нарисуй переходы, например: WAIT_START → MOVE_UP → MOVE_BACK → FINISH. Какое условие завершает каждую фазу?"></textarea>
+<label class="check"><input type="checkbox" data-check="state1"> У каждого состояния есть условие входа и условие выхода.</label>
+
+<h2 id="trajectory">4. Посчитать траекторию</h2>
+<p>Нужны три параметра: начальная координата <code>z0</code>, смещение <code>ΔZ</code> и число шагов <code>N</code>. За один EGM-пакет продвигаемся на следующий шаг.</p>
+<pre>k = 0, 1, 2, ..., N
+u = k / N                         // нормированный прогресс от 0 до 1
+S(u) = 3*u*u - 2*u*u*u            // плавный прогресс, если он согласован
+z_up(k) = z0 + ΔZ * S(u)
+z_back(k) = z0 + ΔZ * (1 - S(u))</pre>
+<p>Эта иллюстрация задаёт плавный ход и нулевой наклон на концах. Конкретная форма профиля, длительность, допустимые скорости/ускорения должны соответствовать требованиям проекта и ограничениям виртуального контроллера.</p>
+<table>
+<tr><th>Величина</th><th>Смысл</th><th>Проверка</th></tr>
+<tr><td><code>z0</code></td><td>измеренная исходная координата Z</td><td>известен ли её frame?</td></tr>
+<tr><td><code>ΔZ</code></td><td>согласованное смещение в мм</td><td>не выбрано ли оно произвольно?</td></tr>
+<tr><td><code>N</code></td><td>число шагов одной фазы</td><td>время фазы = <code>N × Ts</code></td></tr>
+<tr><td><code>u</code></td><td>доля пути от 0 до 1</td><td>первый и последний шаги точно на концах?</td></tr>
+<tr><td><code>x, y, orientation</code></td><td>параметры, которые удерживаем</td><td>берём ту же исходную позу и не меняем их?</td></tr>
+</table>
+<details class="hint"><summary>Подсказка: почему нельзя каждый пакет прибавлять ΔZ?</summary><div>
+<p>Если каждый раз делать <code>z += ΔZ</code>, команда будет бесконечно удаляться, а не дойти до заданной высоты. Вместо этого вычисляй цель из начального значения и прогресса: каждая точка получается абсолютной и воспроизводимой.</p>
+</div></details>
+<details class="answer"><summary>Пример только для понимания формулы (не параметры запуска)</summary><div>
+<p>Если в учебном примере условно взять <code>z0 = 100 мм</code>, <code>ΔZ = 10 мм</code>, то начало — 100 мм, середина — примерно 105 мм, конец подъёма — 110 мм. Возврат начинается с 110 мм и заканчивается снова на 100 мм. Эти числа демонстрационные; не переносить их в контроллер без согласования.</p>
+</div></details>
+<label class="check"><input type="checkbox" data-check="traj1"> Я вручную проверил значения формулы при начале, середине и конце обеих фаз.</label>
+
+<h2 id="messages">5. Спроектировать сообщения до C++</h2>
+<p>Для pose-команды по схеме EGM понадобятся следующие уровни:</p>
+<pre>EgmSensor
+├── header
+│   ├── mtype = MSGTYPE_CORRECTION
+│   ├── seqno = собственный возрастающий номер
+│   └── tm = метка времени
+└── planned
+    └── cartesian
+        ├── pos: x, y, z (мм)
+        └── ориентация: euler ИЛИ quaternion (выбрать один вариант)</pre>
+<p>Удержание <code>x</code>, <code>y</code> и ориентации означает сохранить исходные измеренные значения и обновлять только <code>z</code> целевой точки. Не подставляй нули вместо неизвестной ориентации.</p>
+<div class="grid2">
+<div class="card"><h3>Сообщение робота</h3>
+<p><code>EgmRobot.feedBack.cartesian</code> — измеренная поза. Перед чтением проверяй, что поля присутствуют и пакет корректно разобран.</p></div>
+<div class="card"><h3>Сообщение ПК</h3>
+<p><code>EgmSensor.planned.cartesian</code> — команда. Для заголовка используй <code>MSGTYPE_CORRECTION</code> и собственные номера.</p></div>
+</div>
+<details class="hint"><summary>Подсказка: откуда взять ориентацию?</summary><div>
+<p>Сначала выясни, приходит ли она в <code>feedback.cartesian</code> и какой формат используется в проекте. Затем сохраняй корректный исходный вариант на все шаги траектории. Не смешивай Euler и quaternion без причины: если заполнены оба, в схеме приоритет у Euler.</p>
+</div></details>
+<label class="check"><input type="checkbox" data-check="msg1"> Я могу нарисовать вложенность сообщения без подсказки.</label>
+
+<h2 id="function">6. Написать функцию формирования команды</h2>
+<p>Теперь можно написать функцию. Она должна отвечать на два вопроса: «какую точку послать сейчас?» и «какой сейчас этап?». Она не должна сама открывать сокет, ждать пакет или писать в файл.</p>
+<p><strong>Твой первый вариант — псевдокодом в комментариях, второй — C++.</strong> Не копируй готовое целиком: заполни пропуски и объясни каждое поле.</p>
+<pre>// План функции BuildNextCommand:
+// 1. Если state == WAIT_START:
+//      проверить пакет и feedback
+//      запомнить x0, y0, z0 и исходную ориентацию
+//      перейти в MOVE_UP
+// 2. Если state == MOVE_UP:
+//      вычислить u и z_target для текущего шага
+//      собрать EgmSensor.planned.cartesian
+//      когда верхняя цель достигнута по условию → MOVE_BACK
+// 3. Если state == MOVE_BACK:
+//      вычислить обратную точку к z0
+//      собрать следующую EgmSensor
+//      когда измеренная поза вернулась в допуск → FINISH
+// 4. Всегда для отправляемой команды:
+//      заполнить корректный header
+// 5. При неверном состоянии или данных:
+//      перейти в FAULT, записать причину</pre>
+<h3>Рабочее поле: набросай функцию своими словами</h3>
+<textarea id="functionNotes" placeholder="Сначала псевдокод. Какие данные функция получает? Что меняет? Что возвращает? Как узнаёт, что этап окончен?"></textarea>
+<details class="hint"><summary>Подсказка: разделяй вычисление точки и построение Protobuf</summary><div>
+<p>Удобнее сначала вычислить обычные числа: <code>xTarget</code>, <code>yTarget</code>, <code>zTarget</code>, ориентацию. Потом отдельным блоком переложить эти числа в Protobuf-объекты. Так проще проверять формулу без сети.</p>
+</div></details>
+<label class="check"><input type="checkbox" data-check="fn1"> Я написал функцию в псевдокоде до C++.</label>
+<label class="check"><input type="checkbox" data-check="fn2"> Функция не содержит UDP-вызовов и не меняет RAPID.</label>
+
+<h2 id="loop">7. Встроить функцию в UDP-цикл</h2>
+<p>Сетевой цикл остаётся понятным. Один входящий пакет контроллера — один ответный пакет C++ (если это предусмотрено режимом и обработкой состояния).</p>
+<pre>повторять:
+    принять UDP-датаграмму
+    проверить размер и разобрать EgmRobot
+    проверить необходимые поля и состояние сессии
+    обновить состояние траектории по feedback
+    если можно продолжать:
+        построить EgmSensor
+        проверить SerializeToString
+        отправить ответ контроллеру
+    иначе:
+        выполнить согласованный сценарий завершения
+    записать измерения и результат</pre>
+<p><strong>Не вставляй <code>sleep</code> на 4 мс</strong>, если цикл уже синхронизирован входящими пакетами: ожидание следующего сообщения обеспечивает частоту. Не делай тяжёлую запись на диск в критической части цикла — используй ограниченную, проверяемую схему журналирования.</p>
+<div class="box red"><strong>Особенность текущего проекта:</strong> исходный <code>main_one_joint_move.cpp</code> содержит неразбираемое входящее сообщение (вызов закомментирован), а журнал использует общий <code>char*</code>. Не копируй эти места в новый вариант без понимания и исправленного владения данными. Не переиспользуй существующее имя журнала: старый код удаляет файл через <code>remove()</code>.</div>
+<label class="check"><input type="checkbox" data-check="loop1"> Ошибки разбора, сериализации и отправки имеют явную обработку.</label>
+<label class="check"><input type="checkbox" data-check="loop2"> Понятно, что делает программа при невалидном пакете и при окончании цикла.</label>
+
+<h2 id="feedback">8. Добавить обратную связь и журнал</h2>
+<p>Логируй пары <strong>команда и измерение</strong>, чтобы видеть, как робот следует заданию.</p>
+<table>
+<tr><th>Колонка</th><th>Зачем</th></tr>
+<tr><td>номер пакета / время</td><td>порядок, частота и задержки</td></tr>
+<tr><td>этап автомата</td><td>WAIT_START / MOVE_UP / MOVE_BACK / FINISH / FAULT</td></tr>
+<tr><td><code>z_command</code></td><td>куда просили идти</td></tr>
+<tr><td><code>z_feedback</code></td><td>где робот был по измерению</td></tr>
+<tr><td>состояние EGM/RAPID/моторов</td><td>помогает понять отсутствие движения</td></tr>
+<tr><td>флаг достижения допуска</td><td>проверка критерия RAPID, если поле присутствует</td></tr>
+</table>
+<p>Перед тестом придумай <strong>новое имя файла журнала</strong> и проверь, что такого файла ещё нет, потому что текущий код его удаляет при старте. Нельзя считать команду успешной, если измеренная поза не подтверждает цель.</p>
+<div class="box green">
+<strong>Критерий проверки возврата:</strong> измеренные <code>x</code>, <code>y</code>, <code>z</code> и ориентация вернулись в согласованный допуск относительно сохранённой исходной позы; состояние автомата дошло до FINISH; поведение виртуального контроллера после завершения ожидаемое.
+</div>
+<label class="check"><input type="checkbox" data-check="fb1"> В журнале есть и целевая, и измеренная координата Z.</label>
+<label class="check"><input type="checkbox" data-check="fb2"> Условие возврата основано на измерении и допуске, а не только на счётчике.</label>
+
+<h2 id="offline">9. Проверить математику без движения</h2>
+<p>Сначала тестируй функцию траектории как чистую математику. Это можно сделать вручную на бумаге или небольшим offline-тестом, не запуская UDP и контроллер.</p>
+<table>
+<tr><th>Тест</th><th>Ожидаемая проверка</th></tr>
+<tr><td>Начало подъёма</td><td><code>z = z0</code></td></tr>
+<tr><td>Конец подъёма</td><td><code>z = z0 + ΔZ</code></td></tr>
+<tr><td>Начало возврата</td><td><code>z = z0 + ΔZ</code></td></tr>
+<tr><td>Конец возврата</td><td><code>z = z0</code></td></tr>
+<tr><td>Сохранение остальных координат</td><td><code>x = x0</code>, <code>y = y0</code>, ориентация = исходной</td></tr>
+<tr><td>Границы прогресса</td><td><code>0 ≤ u ≤ 1</code>, индекс не выходит за N</td></tr>
+<tr><td>Конечный автомат</td><td>ровно один подъём и один возврат, повторный цикл не начинается</td></tr>
+</table>
+<label class="check"><input type="checkbox" data-check="test1"> Все 4 конечные точки рассчитаны вручную и совпали.</label>
+<label class="check"><input type="checkbox" data-check="test2"> Проверил граничные случаи: нулевая амплитуда, N=0, отсутствующая обратная связь.</label>
+
+<h2 id="simulation">10. Проверить один цикл в симуляции</h2>
+<ol class="checkpoint">
+  <li>Убедись, что активен только виртуальный контроллер и используемая RAPID-программа соответствует pose-режиму.</li>
+  <li>Сверь порт и устройство UDP с настройкой виртуальной ячейки.</li>
+  <li>Запиши начальное состояние и создай уникальное имя журнала. Убедись, что программа не может незаметно удалить нужные данные.</li>
+  <li>Запусти наблюдение/журналирование и проверь, что входящие сообщения разбираются, обратная связь свежая, состояние EGM ожидаемое.</li>
+  <li>Выполни один согласованный цикл с малой утверждённой амплитудой. Наблюдай состояние контроллера и движение.</li>
+  <li>Проверь в журнале: команда вверх → измерение вверх; команда возврата → измерение возвращается; x/y/orientation не меняются за допуск.</li>
+  <li>Убедись, что цикл не повторился, поведение после возврата ожидаемое, и RAPID завершился без ошибки.</li>
+  <li>При любом неожиданном движении, потере управления или MCI_ERROR останови эксперимент и сначала выясни причину.</li>
+</ol>
+<div class="box amber"><strong>Не увеличивай амплитуду «для наглядности»</strong>, пока маленький цикл не повторяется и руководитель не подтвердил пределы. Текущий пример преподавателя был суставным и менял J5; его параметры нельзя автоматически переносить в pose-режим.</div>
+<label class="check"><input type="checkbox" data-check="sim1"> Проверен один полный цикл в виртуальном контроллере.</label>
+<label class="check"><input type="checkbox" data-check="sim2"> В журнале есть доказательство достижения верхней и исходной позы.</label>
+<label class="check"><input type="checkbox" data-check="sim3"> После завершения контроллер и RAPID находятся в ожидаемом состоянии.</label>
+
+<h2 id="defense">11. Подготовиться объяснить результат</h2>
+<p>Если не можешь объяснить строки своими словами, код ещё не готов к демонстрации. Попробуй ответить без подсказки:</p>
+<ul>
+  <li>Почему входящее сообщение — <code>EgmRobot</code>, а исходящее — <code>EgmSensor</code>?</li>
+  <li>Откуда взял начальную позу и в каком кадре определён Z?</li>
+  <li>Почему в команду копируется исходная ориентация?</li>
+  <li>Почему шаг синхронизирован с входящими пакетами, а не с произвольным циклом?</li>
+  <li>Как именно программа понимает, что робот вернулся, а не просто закончились N шагов?</li>
+  <li>Как обрабатывается неверный Protobuf-пакет?</li>
+  <li>Что произойдёт, если прекратить отвечать контроллеру?</li>
+  <li>Какие фактические данные подтверждают успех?</li>
+</ul>
+<label for="defenseNotes"><strong>Черновик объяснения для руководителя:</strong></label>
+<textarea id="defenseNotes" placeholder="Опиши: архитектуру, координатный кадр, алгоритм, критерий достижения, фактический результат и ограничения."></textarea>
+
+<h2 id="skeleton">Рабочий скелет: не решение, а места для твоей работы</h2>
+<p>Заполняй этот план поэтапно. Не начинай со всего файла сразу.</p>
+<pre>// A. Константы и конфигурация
+const int udpPort = /* TODO: сверить с виртуальной ячейкой */;
+const int stepsPerPhase = /* TODO: из выбранной длительности и периода */;
+const double deltaZmm = /* TODO: согласованная амплитуда */;
+
+// B. Состояние цикла
+enum class Phase {
+    WaitStart,
+    MoveUp,
+    MoveBack,
+    Finish,
+    Fault
+};
+
+// C. На каждом принятом UDP-пакете
+// TODO 1: проверить размер и ParseFromArray
+// TODO 2: проверить наличие актуального feedback.cartesian
+// TODO 3: сохранить стартовую позу один раз
+// TODO 4: вычислить следующий этап и целевую точку
+// TODO 5: построить EgmSensor с правильным mtype и номером
+// TODO 6: проверить SerializeToString и результат отправки
+// TODO 7: записать команду, feedback и состояния в журнал
+// TODO 8: при Finish выполнить согласованное завершение сессии</pre>
+<div class="box blue">
+<strong>Порядок написания:</strong> сначала написать и проверить формулу; затем написать переходы автомата; затем собрать Protobuf-сообщение; затем подключить UDP; последним шагом — запуск в симуляции. Если сделать всё одновременно, при ошибке будет непонятно, какой слой виноват.
+</div>
+
+<h2 id="quiz">Мини-викторина с автоматической проверкой</h2>
+<div class="quiz" data-answer="b">
+  <strong>1. Где находится измеренная поза, которую программа получает от контроллера?</strong>
+  <label><input type="radio" name="q1" value="a"> В исходящем <code>EgmSensor.planned</code></label>
+  <label><input type="radio" name="q1" value="b"> Во входящем <code>EgmRobot.feedBack</code></label>
+  <label><input type="radio" name="q1" value="c"> В UDP-порту 6510 как отдельном поле</label>
+  <button type="button" onclick="checkQuiz(this)">Проверить</button><span class="result"></span>
+</div>
+<div class="quiz" data-answer="c">
+  <strong>2. В какой единице задаётся <code>EgmCartesian.pos.z</code>?</strong>
+  <label><input type="radio" name="q2" value="a"> градусы</label>
+  <label><input type="radio" name="q2" value="b"> метры</label>
+  <label><input type="radio" name="q2" value="c"> миллиметры</label>
+  <button type="button" onclick="checkQuiz(this)">Проверить</button><span class="result"></span>
+</div>
+<div class="quiz" data-answer="a">
+  <strong>3. Что доказывает, что робот физически вернулся к исходной позе?</strong>
+  <label><input type="radio" name="q3" value="a"> Измеренная обратная связь в допуске от исходной позы</label>
+  <label><input type="radio" name="q3" value="b"> Счётчик достиг N</label>
+  <label><input type="radio" name="q3" value="c"> На экране появилось «finished»</label>
+  <button type="button" onclick="checkQuiz(this)">Проверить</button><span class="result"></span>
+</div>
+<div class="quiz" data-answer="b">
+  <strong>4. Что нужно проверить перед выбором знака «вверх»?</strong>
+  <label><input type="radio" name="q4" value="a"> Только цвет объекта в RobotStudio</label>
+  <label><input type="radio" name="q4" value="b"> Кадр координат и его связь с RAPID/EGMActPose</label>
+  <label><input type="radio" name="q4" value="c"> Номер J5</label>
+  <button type="button" onclick="checkQuiz(this)">Проверить</button><span class="result"></span>
+</div>
+
+<h2>Критерии готовности практикума</h2>
+<p>Можно считать учебную реализацию готовой, когда все пункты подтверждены фактом, а не намерением.</p>
+<label class="check"><input type="checkbox" data-check="done1"> Я могу нарисовать путь данных Robot → UDP → C++ → Sensor → UDP → контроллер.</label>
+<label class="check"><input type="checkbox" data-check="done2"> Я могу объяснить state machine и формулу траектории без подсказки.</label>
+<label class="check"><input type="checkbox" data-check="done3"> Один симуляционный цикл вверх-вниз завершился корректно и не повторился.</label>
+<label class="check"><input type="checkbox" data-check="done4"> Журнал подтверждает измеренную верхнюю точку и возврат в исходную с допуском.</label>
+<label class="check"><input type="checkbox" data-check="done5"> Я могу объяснить ограничения эксперимента и что ещё нужно подтвердить у руководителя.</label>
+
+<footer>
+  <p>Автономная учебная страница. Отметки этапов хранятся в локальном хранилище этого браузера; сетевые запросы не выполняются.</p>
+  <p>Практикум опирается на проект ABB EGM: <code>egm.proto</code>, <code>main_one_joint_move.cpp</code>, UDP-обвязку и журнал. Перед использованием любого фрагмента сверяй его с текущей версией исходников и конфигурацией виртуальной ячейки.</p>
+</footer>
+</main>
+<script>
+const boxes=[...document.querySelectorAll('input[type="checkbox"][data-check]')];
+const progress=document.getElementById('overallProgress');
+const progressText=document.getElementById('progressText');
+function refresh(){
+  let count=0;
+  for(const box of boxes){
+    let saved=false;
+    try{saved=localStorage.getItem('egm-practice-'+box.dataset.check)==='1';}catch(e){}
+    box.checked=saved;
+    if(saved) count++;
+    box.onchange=()=>{
+      try{localStorage.setItem('egm-practice-'+box.dataset.check,box.checked?'1':'0');}catch(e){}
+      refresh();
+    };
+  }
+  const value=boxes.length?Math.round(count*100/boxes.length):0;
+  progress.value=value;
+  progressText.textContent=value+'% ('+count+'/'+boxes.length+')';
+}
+function checkQuiz(button){
+  const quiz=button.closest('.quiz');
+  const chosen=quiz.querySelector('input[type="radio"]:checked');
+  const result=quiz.querySelector('.result');
+  if(!chosen){result.textContent='Выбери ответ.';result.style.color='#9a5b00';return;}
+  if(chosen.value===quiz.dataset.answer){result.textContent='Верно.';result.style.color='#167246';}
+  else{result.textContent='Пока нет — перечитай соответствующий раздел и попробуй снова.';result.style.color='#a63232';}
+}
+document.getElementById('resetProgress').addEventListener('click',()=>{
+  if(!confirm('Сбросить все отметки этапов в этом браузере?')) return;
+  for(const box of boxes){try{localStorage.removeItem('egm-practice-'+box.dataset.check);}catch(e){}}
+  refresh();
+});
+refresh();
+</script>
+</body>
+</html>

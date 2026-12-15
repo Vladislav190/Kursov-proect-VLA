@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Понятное объяснение с нуля разделов 4–5 презентации о манипулировании объектами с помощью ABB EGM, UDP и Protocol Buffers.">
+  <title>ABB EGM — объяснение разделов 4–5</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172338;
+      --muted: #52627a;
+      --paper: #ffffff;
+      --page: #f2f5fa;
+      --line: #dce4ef;
+      --blue: #1769aa;
+      --blue-soft: #eaf4ff;
+      --teal: #087f78;
+      --teal-soft: #e8f7f4;
+      --amber: #9b5b00;
+      --amber-soft: #fff4df;
+      --red: #a63838;
+      --red-soft: #fff0ef;
+      --navy: #11243d;
+      --shadow: 0 14px 38px rgba(26, 48, 78, .08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.68;
+    }
+
+    a { color: var(--blue); }
+    a:hover { color: #0a4f86; }
+
+    .hero {
+      overflow: hidden;
+      padding: 56px 22px 44px;
+      color: #fff;
+      background:
+        radial-gradient(circle at 82% 14%, rgba(103, 193, 255, .35), transparent 24rem),
+        linear-gradient(125deg, #10243e 0%, #164d79 58%, #087f78 100%);
+    }
+
+    .hero-inner, main, footer {
+      width: min(1080px, calc(100% - 36px));
+      margin-inline: auto;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #bce4ff;
+      font-size: .79rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 850px;
+      margin: 0;
+      font-size: clamp(2.2rem, 5vw, 4.2rem);
+      line-height: 1.08;
+      letter-spacing: -.04em;
+    }
+
+    .hero-lead {
+      max-width: 790px;
+      margin: 20px 0 0;
+      color: #e1effb;
+      font-size: clamp(1.05rem, 2vw, 1.24rem);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 25px;
+    }
+
+    .chip {
+      padding: 6px 11px;
+      border: 1px solid rgba(255,255,255,.29);
+      border-radius: 999px;
+      background: rgba(255,255,255,.1);
+      color: #f4f9ff;
+      font-size: .88rem;
+    }
+
+    .hero-note {
+      max-width: 850px;
+      margin-top: 27px;
+      padding: 13px 16px;
+      border-left: 4px solid #ffd27a;
+      border-radius: 0 10px 10px 0;
+      background: rgba(7, 24, 43, .28);
+      color: #fff7e7;
+      font-size: .95rem;
+    }
+
+    main { padding: 28px 0 58px; }
+
+    .toc, .card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .toc {
+      margin: 0 0 22px;
+      padding: 20px 24px;
+    }
+
+    .toc h2 {
+      margin: 0 0 10px;
+      font-size: 1.08rem;
+    }
+
+    .toc ol {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px 24px;
+      margin: 0;
+      padding-left: 22px;
+    }
+
+    .toc a { text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    .card {
+      margin: 22px 0;
+      padding: clamp(20px, 3.5vw, 34px);
+      scroll-margin-top: 18px;
+    }
+
+    h2 {
+      margin: 0 0 15px;
+      font-size: clamp(1.55rem, 3vw, 2.15rem);
+      line-height: 1.2;
+      letter-spacing: -.025em;
+    }
+
+    h3 {
+      margin: 25px 0 9px;
+      font-size: 1.2rem;
+      line-height: 1.35;
+    }
+
+    h4 {
+      margin: 16px 0 6px;
+      font-size: 1.02rem;
+    }
+
+    p { margin: 10px 0; }
+    ul, ol { padding-left: 1.4rem; }
+    li { margin: 5px 0; }
+
+    .section-kicker {
+      margin: 0 0 8px;
+      color: var(--teal);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .muted { color: var(--muted); }
+    .small { font-size: .92rem; }
+
+    .grid-2, .grid-3 {
+      display: grid;
+      gap: 14px;
+      margin: 16px 0;
+    }
+
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .mini-card {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fbfcfe;
+    }
+
+    .mini-card h3, .mini-card h4 { margin-top: 0; }
+
+    .callout {
+      margin: 17px 0;
+      padding: 14px 17px;
+      border-left: 4px solid var(--blue);
+      border-radius: 0 11px 11px 0;
+      background: var(--blue-soft);
+    }
+
+    .callout.teal {
+      border-color: var(--teal);
+      background: var(--teal-soft);
+    }
+
+    .callout.warn {
+      border-color: #d59528;
+      background: var(--amber-soft);
+    }
+
+    .callout.danger {
+      border-color: var(--red);
+      background: var(--red-soft);
+    }
+
+    .callout > :first-child { margin-top: 0; }
+    .callout > :last-child { margin-bottom: 0; }
+
+    .diagram {
+      margin: 20px 0;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: linear-gradient(180deg, #fbfdff, #f5f8fc);
+    }
+
+    .diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .diagram figcaption {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .legend span::before {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: var(--blue);
+      content: "";
+    }
+
+    .legend span.return::before { background: var(--teal); }
+    .legend span.warning::before { background: #d59528; }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 15px 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th, td {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #edf3fa;
+      color: #223c5e;
+      font-size: .92rem;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    code, pre {
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: .93em;
+    }
+
+    code {
+      padding: .12em .36em;
+      border-radius: 5px;
+      background: #edf2f8;
+      color: #193d63;
+      overflow-wrap: anywhere;
+    }
+
+    pre {
+      overflow-x: auto;
+      margin: 14px 0;
+      padding: 17px 18px;
+      border: 1px solid #233751;
+      border-radius: 12px;
+      background: #102033;
+      color: #e6edf6;
+      line-height: 1.6;
+    }
+
+    pre code {
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      overflow-wrap: normal;
+    }
+
+    .c-comment { color: #8eaa9a; }
+    .c-key { color: #82c8ff; }
+    .c-type { color: #e3bd78; }
+    .c-method { color: #80d6c4; }
+    .c-number { color: #c9a6ff; }
+
+    .step-list {
+      counter-reset: step;
+      display: grid;
+      gap: 12px;
+      margin: 17px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .step-list li {
+      position: relative;
+      min-height: 46px;
+      margin: 0;
+      padding: 10px 14px 10px 56px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      counter-increment: step;
+    }
+
+    .step-list li::before {
+      position: absolute;
+      top: 9px;
+      left: 13px;
+      display: grid;
+      width: 29px;
+      height: 29px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--blue);
+      color: white;
+      font-size: .88rem;
+      font-weight: 800;
+      content: counter(step);
+    }
+
+    .pill {
+      display: inline-block;
+      margin: 0 5px 5px 0;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: #174f7d;
+      font-size: .84rem;
+      font-weight: 700;
+    }
+
+    details {
+      margin: 10px 0;
+      padding: 12px 15px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fbfcfe;
+    }
+
+    summary {
+      color: #173f65;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    details p { margin-bottom: 3px; }
+
+    .source-list li { overflow-wrap: anywhere; }
+
+    footer {
+      padding: 0 0 38px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .footer-box {
+      padding: 18px 21px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+    }
+
+    @media (max-width: 760px) {
+      .hero { padding-top: 38px; }
+      .toc ol, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .card { padding: 20px; }
+      body { font-size: 15px; }
+    }
+
+    @media print {
+      body { background: #fff; font-size: 11pt; }
+      .hero { padding: 25px; print-color-adjust: exact; }
+      .hero-inner, main, footer { width: 100%; }
+      .card, .toc { box-shadow: none; break-inside: avoid; }
+      a { color: inherit; text-decoration: none; }
+      details > *:not(summary) { display: block; }
+      .diagram { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Урок с нуля · разделы 4–5</p>
+      <h1>Как компьютер управляет роботом через ABB EGM</h1>
+      <p class="hero-lead">
+        Разбираем понятным языком манипулятор, суставы и координаты, обмен UDP,
+        сообщения Protocol Buffers, RAPID-программу и примеры из презентации.
+      </p>
+      <div class="chips" aria-label="Параметры урока">
+        <span class="chip">Для начинающего</span>
+        <span class="chip">Около 60–90 минут</span>
+        <span class="chip">Слайды 1–22</span>
+        <span class="chip">Схемы работают офлайн</span>
+      </div>
+      <div class="hero-note">
+        Главная идея: компьютер не подключается напрямую к моторам. Он передаёт
+        контроллеру робота команды через EGM, а контроллер выполняет их в рамках
+        своей RAPID-программы.
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <nav class="toc" aria-label="Содержание урока">
+      <h2>Маршрут урока</h2>
+      <ol>
+        <li><a href="#goal">Что должно стать понятным</a></li>
+        <li><a href="#architecture">Участники системы</a></li>
+        <li><a href="#coordinates">Два способа задать движение</a></li>
+        <li><a href="#modes">Три режима EGM</a></li>
+        <li><a href="#network">UDP и обмен сообщениями</a></li>
+        <li><a href="#protobuf">Protobuf: схема и сообщения</a></li>
+        <li><a href="#rapid">Что делает программа RAPID</a></li>
+        <li><a href="#cpp">Цикл программы C++</a></li>
+        <li><a href="#orientation">Положение и ориентация инструмента</a></li>
+        <li><a href="#assignments">Практические задания 4 и 5</a></li>
+        <li><a href="#study">Как изучать презентацию</a></li>
+        <li><a href="#check">Проверка понимания и словарь</a></li>
+      </ol>
+    </nav>
+
+    <section class="card" id="goal">
+      <p class="section-kicker">Перед началом</p>
+      <h2>Что ты поймёшь после этого урока</h2>
+      <p>
+        Презентация показывает путь от внешнего компьютера до движения
+        промышленного манипулятора. Не нужно сразу запоминать все команды и
+        названия полей. Важно сначала увидеть общую цепочку.
+      </p>
+      <div class="grid-3">
+        <article class="mini-card">
+          <h3>Кто за что отвечает</h3>
+          <p>Компьютер считает и отправляет команды; контроллер ABB управляет роботом.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Как устроен обмен</h3>
+          <p>Protobuf задаёт форму данных, UDP переносит их между компьютером и контроллером.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Где смотреть в проекте</h3>
+          <p><code>egm.proto</code>, пример C++, UDP-сокет и RAPID-инструкции EGM.</p>
+        </article>
+      </div>
+      <div class="callout teal">
+        <strong>Цель первого учебного этапа:</strong> суметь объяснить и проверить
+        простой цикл в симуляции: получить состояние робота → подготовить сообщение
+        → отправить его → увидеть ответ. Пока речь не о VLA и не о реальном роботе.
+      </div>
+    </section>
+
+    <section class="card" id="architecture">
+      <p class="section-kicker">Слайды 2–4</p>
+      <h2>1. Участники системы: компьютер, контроллер и робот</h2>
+      <p>
+        Представь роботизированную руку как исполнительный механизм с несколькими
+        вращающимися сочленениями. Рядом с ней стоит <strong>контроллер</strong> —
+        промышленный компьютер, который управляет приводами и выполняет программу
+        на языке <strong>RAPID</strong>.
+      </p>
+      <p>
+        Внешний ПК запускает программу на C++ или Python. Через интерфейс
+        <strong>EGM</strong> эта программа может передавать контроллеру обновления
+        положения и получать от него измеренное состояние. Контроллер остаётся
+        отдельным уровнем между прикладной программой и приводами.
+      </p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 960 330" role="img" aria-labelledby="arch-title arch-desc">
+          <title id="arch-title">Обмен между ПК и контроллером робота через EGM</title>
+          <desc id="arch-desc">Компьютер отправляет командное сообщение через UDP и EGM; контроллер исполняет RAPID и возвращает состояние робота.</desc>
+          <defs>
+            <marker id="arch-blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#1769aa"></path>
+            </marker>
+            <marker id="arch-teal-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L9,3 z" fill="#087f78"></path>
+            </marker>
+          </defs>
+          <rect x="28" y="62" width="248" height="202" rx="19" fill="#eaf4ff" stroke="#8db8dc" stroke-width="2"></rect>
+          <text x="152" y="102" text-anchor="middle" font-size="23" font-weight="700" fill="#173f65">Внешний ПК</text>
+          <text x="152" y="140" text-anchor="middle" font-size="17" fill="#263c55">C++ / Python</text>
+          <text x="152" y="170" text-anchor="middle" font-size="16" fill="#263c55">создаёт команду</text>
+          <text x="152" y="197" text-anchor="middle" font-size="16" fill="#263c55">читает обратную связь</text>
+          <rect x="350" y="103" width="260" height="122" rx="18" fill="#fff4df" stroke="#d5a74c" stroke-width="2"></rect>
+          <text x="480" y="145" text-anchor="middle" font-size="22" font-weight="700" fill="#744600">EGM + UDP</text>
+          <text x="480" y="177" text-anchor="middle" font-size="16" fill="#5c4a2b">Protobuf-сообщения</text>
+          <text x="480" y="201" text-anchor="middle" font-size="14" fill="#6a5b42">пакеты по сети</text>
+          <rect x="684" y="62" width="248" height="202" rx="19" fill="#e8f7f4" stroke="#79bdb5" stroke-width="2"></rect>
+          <text x="808" y="101" text-anchor="middle" font-size="22" font-weight="700" fill="#075e59">Контроллер ABB</text>
+          <text x="808" y="139" text-anchor="middle" font-size="16" fill="#254943">RAPID + EGM</text>
+          <text x="808" y="169" text-anchor="middle" font-size="16" fill="#254943">исполняет команды</text>
+          <text x="808" y="199" text-anchor="middle" font-size="16" fill="#254943">получает состояние</text>
+          <path d="M276 138 C305 138, 320 138, 348 138" fill="none" stroke="#1769aa" stroke-width="5" marker-end="url(#arch-blue-arrow)"></path>
+          <path d="M610 138 C638 138, 653 138, 682 138" fill="none" stroke="#1769aa" stroke-width="5" marker-end="url(#arch-blue-arrow)"></path>
+          <path d="M684 217 C655 253, 637 253, 610 217" fill="none" stroke="#087f78" stroke-width="4" marker-end="url(#arch-teal-arrow)"></path>
+          <path d="M350 217 C322 253, 304 253, 276 217" fill="none" stroke="#087f78" stroke-width="4" marker-end="url(#arch-teal-arrow)"></path>
+          <text x="480" y="82" text-anchor="middle" font-size="14" fill="#1769aa">команда: EgmSensor</text>
+          <text x="480" y="292" text-anchor="middle" font-size="14" fill="#087f78">ответ / состояние: EgmRobot</text>
+        </svg>
+        <div class="legend">
+          <span>Команда от ПК к контроллеру</span>
+          <span class="return">Обратная связь</span>
+          <span class="warning">Транспорт и формат — разные вещи</span>
+        </div>
+        <figcaption>
+          Объясняющая схема по материалу презентации. Она не задаёт конкретные IP-адреса и порты.
+        </figcaption>
+      </figure>
+
+      <div class="grid-2">
+        <article class="mini-card">
+          <h3>Компьютер</h3>
+          <p>Вычисляет желаемое движение, упаковывает данные и отправляет их по сети. Он не должен обходить контроллер и напрямую управлять мотором.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Контроллер</h3>
+          <p>Запускает RAPID-программу, принимает данные EGM, проверяет их в контексте настроенного режима и управляет манипулятором.</p>
+        </article>
+      </div>
+
+      <div class="callout">
+        <strong>Три названия, три роли:</strong>
+        EGM — интерфейс внешнего ведения движения ABB;
+        Protobuf — способ описать и упаковать структуру сообщения;
+        UDP — способ доставить пакет по сети.
+        Это не взаимозаменяемые технологии.
+      </div>
+    </section>
+
+    <section class="card" id="coordinates">
+      <p class="section-kicker">Слайды 5–8</p>
+      <h2>2. Как описать движение: суставы или координаты</h2>
+      <p>
+        У промышленного манипулятора несколько сочленений. Презентация описывает
+        два способа задать его положение: перечислить углы сочленений или указать,
+        где должен находиться и как должен быть повёрнут инструмент на конце руки.
+      </p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 920 365" role="img" aria-labelledby="coord-title coord-desc">
+          <title id="coord-title">Суставные координаты и декартова поза</title>
+          <desc id="coord-desc">Слева показана условная рука с несколькими суставами q1–q6; справа у инструмента показаны оси X, Y, Z и ориентация.</desc>
+          <defs>
+            <marker id="coord-arrow-x" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#d34c50"></path></marker>
+            <marker id="coord-arrow-y" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#087f78"></path></marker>
+            <marker id="coord-arrow-z" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#1769aa"></path></marker>
+          </defs>
+          <text x="225" y="35" text-anchor="middle" font-size="20" font-weight="700" fill="#173f65">Суставные значения</text>
+          <text x="695" y="35" text-anchor="middle" font-size="20" font-weight="700" fill="#173f65">Положение инструмента</text>
+          <path d="M155 300 L155 242 L228 193 L294 216 L358 145 L420 145" fill="none" stroke="#254967" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M155 300 L155 242 L228 193 L294 216 L358 145 L420 145" fill="none" stroke="#70a7cf" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path>
+          <rect x="112" y="300" width="87" height="22" rx="7" fill="#54748f"></rect>
+          <circle cx="155" cy="242" r="14" fill="#fff" stroke="#1769aa" stroke-width="5"></circle>
+          <circle cx="228" cy="193" r="14" fill="#fff" stroke="#1769aa" stroke-width="5"></circle>
+          <circle cx="294" cy="216" r="14" fill="#fff" stroke="#1769aa" stroke-width="5"></circle>
+          <circle cx="358" cy="145" r="14" fill="#fff" stroke="#1769aa" stroke-width="5"></circle>
+          <circle cx="390" cy="145" r="10" fill="#fff" stroke="#1769aa" stroke-width="4"></circle>
+          <circle cx="420" cy="145" r="10" fill="#fff" stroke="#1769aa" stroke-width="4"></circle>
+          <text x="126" y="229" font-size="14" fill="#173f65">q1</text>
+          <text x="208" y="174" font-size="14" fill="#173f65">q2</text>
+          <text x="281" y="244" font-size="14" fill="#173f65">q3</text>
+          <text x="345" y="120" font-size="14" fill="#173f65">q4</text>
+          <text x="373" y="124" font-size="13" fill="#173f65">q5</text>
+          <text x="420" y="124" font-size="13" fill="#173f65">q6</text>
+          <text x="230" y="348" text-anchor="middle" font-size="15" fill="#52627a">Q = [q1, q2, q3, q4, q5, q6]</text>
+          <circle cx="675" cy="190" r="20" fill="#eaf4ff" stroke="#1769aa" stroke-width="3"></circle>
+          <path d="M675 190 L817 190" stroke="#d34c50" stroke-width="4" marker-end="url(#coord-arrow-x)"></path>
+          <path d="M675 190 L675 72" stroke="#087f78" stroke-width="4" marker-end="url(#coord-arrow-y)"></path>
+          <path d="M675 190 L598 258" stroke="#1769aa" stroke-width="4" marker-end="url(#coord-arrow-z)"></path>
+          <text x="825" y="195" font-size="16" font-weight="700" fill="#d34c50">X</text>
+          <text x="680" y="69" font-size="16" font-weight="700" fill="#087f78">Y</text>
+          <text x="579" y="273" font-size="16" font-weight="700" fill="#1769aa">Z</text>
+          <path d="M703 178 C732 142, 747 142, 766 158" fill="none" stroke="#9b5b00" stroke-width="3" stroke-dasharray="7 5"></path>
+          <text x="742" y="133" text-anchor="middle" font-size="14" fill="#744600">ориентация</text>
+          <text x="695" y="306" text-anchor="middle" font-size="15" fill="#52627a">Pose = [x, y, z] + ориентация</text>
+        </svg>
+        <figcaption>
+          Условный рисунок: конкретные оси, знаки и базовая система координат зависят от робота и настройки ячейки.
+        </figcaption>
+      </figure>
+
+      <div class="grid-2">
+        <article class="mini-card">
+          <h3>Суставное пространство</h3>
+          <p><strong>Вопрос:</strong> на сколько повернуть каждый сустав?</p>
+          <p><strong>Запись:</strong> <code>[q1, q2, q3, q4, q5, q6]</code>.</p>
+          <p>Слайды указывают углы в градусах. Такой способ удобен для небольших тестов одного звена и задания положения всех сочленений.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Декартово пространство</h3>
+          <p><strong>Вопрос:</strong> где должна оказаться рабочая точка и куда должен смотреть инструмент?</p>
+          <p><strong>Запись:</strong> позиция <code>(x, y, z)</code> плюс ориентация.</p>
+          <p>В слайдах позиция описана в миллиметрах, а углы Эйлера — в градусах. Контроллеру нужно преобразовать цель в движения суставов.</p>
+        </article>
+      </div>
+
+      <div class="callout warn">
+        <strong>Поза — это не траектория.</strong> Поза отвечает на вопрос «где и как повернут инструмент?» Траектория описывает, как робот должен пройти между позами и с какой скоростью.
+      </div>
+
+      <h3>Что такое кинематика</h3>
+      <ul>
+        <li><strong>Прямая кинематика:</strong> по углам суставов вычислить положение инструмента.</li>
+        <li><strong>Обратная кинематика:</strong> по желаемому положению инструмента найти подходящие углы суставов.</li>
+      </ul>
+      <p>
+        Поэтому движение по оси <code>Z</code> в декартовой системе не означает
+        «повернуть сустав номер 3». Чтобы инструмент двигался по прямой, обычно
+        нужно согласованно менять несколько суставов.
+      </p>
+    </section>
+
+    <section class="card" id="modes">
+      <p class="section-kicker">Слайд 3</p>
+      <h2>3. Три режима EGM — три разных задачи</h2>
+      <p>
+        EGM — не одна-единственная команда движения. Презентация перечисляет три
+        режима, отличающиеся тем, кто задаёт путь и в какую сторону идут данные.
+      </p>
+      <div class="grid-3">
+        <article class="mini-card">
+          <span class="pill">Наблюдение</span>
+          <h3>EGM Position Stream</h3>
+          <p>Контроллер передаёт внешнему устройству текущее и/или планируемое положение. Внешняя программа получает поток для наблюдения или обработки.</p>
+          <p class="muted small">Полезно, когда нужно читать состояние, а не вести робот по новой внешней траектории.</p>
+        </article>
+        <article class="mini-card">
+          <span class="pill">Внешняя цель</span>
+          <h3>EGM Position Guidance</h3>
+          <p>Путь или последовательность целевых положений формирует внешняя система. Контроллер получает внешние ориентиры и выполняет движение в настроенном режиме.</p>
+          <p class="muted small">Пример идеи: внешний компьютер регулярно обновляет желаемое положение.</p>
+        </article>
+        <article class="mini-card">
+          <span class="pill">Поправка</span>
+          <h3>EGM Path Correction</h3>
+          <p>Основную траекторию задаёт RAPID, а внешние измерения корректируют её. Это полезно, когда сенсор замечает небольшое отклонение объекта или пути.</p>
+          <p class="muted small">Внешнее устройство уточняет уже заданное движение, а не обязательно строит всё заново.</p>
+        </article>
+      </div>
+      <div class="callout teal">
+        <strong>Не путай режим и транспорт.</strong> Position Stream, Guidance и Path Correction описывают сценарий EGM. UDP — транспортный протокол, а Protobuf — формат сообщений. В проекте нужно смотреть RAPID-инструкции и конфигурацию контроллера, чтобы понять фактически используемый режим.
+      </div>
+    </section>
+
+    <section class="card" id="network">
+      <p class="section-kicker">Слайды 4–8</p>
+      <h2>4. UDP: как сообщение попадает к контроллеру</h2>
+      <p>
+        UDP отправляет данные отдельными пакетами-датаграммами. В отличие от
+        протокола с гарантированной доставкой и порядком, UDP сам по себе не обещает,
+        что каждый пакет придёт ровно один раз и именно в нужной очередности.
+      </p>
+      <div class="grid-2">
+        <article class="mini-card">
+          <h3>Адрес и порт</h3>
+          <p>Адрес указывает компьютер или сетевой интерфейс, порт — конкретный сетевой канал приложения. Оба параметра должны совпасть с настройками EGM.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Счётчик и время</h3>
+          <p>В <code>EgmHeader</code> на слайдах есть <code>seqno</code> и <code>tm</code>. Счётчик помогает замечать пропуски, а временная метка — отслеживать последовательность и задержки.</p>
+        </article>
+      </div>
+      <p>
+        В учебной симуляции иногда используют <code>127.0.0.1</code> — это адрес
+        текущего компьютера. Он подходит только тогда, когда обе сетевые стороны
+        действительно доступны на одной машине и настроены на такой обмен.
+      </p>
+      <div class="callout warn">
+        На одном из слайдов для другого примера приведён адрес
+        <code>192.168.125.5</code> и порт <code>6520</code>. Это параметр учебной
+        сетевой конфигурации, а не универсальный адрес для твоего проекта. Не копируй
+        его в настройки без проверки.
+      </div>
+      <h3>Почему важна обратная связь</h3>
+      <p>
+        Если программа отправила цель, это ещё не доказывает, что робот её достиг.
+        Нужно читать сообщение контроллера, сравнивать измеренное состояние с
+        планируемым и проверять ошибки связи. При пропуске обновлений поведение
+        зависит от настроек; презентация описывает продолжение с последним
+        записанным положением, поэтому свежесть данных особенно важна.
+      </p>
+    </section>
+
+    <section class="card" id="protobuf">
+      <p class="section-kicker">Слайды 5–8 и 17–18</p>
+      <h2>5. Protobuf: описание, объект и байты</h2>
+      <p>
+        <strong>Protocol Buffers</strong> — способ описать структуру сообщения и
+        преобразовать значения в компактную двоичную последовательность. Вручную
+        раскладывать числа по байтам в обычном EGM-сообщении не нужно.
+      </p>
+      <figure class="diagram">
+        <svg viewBox="0 0 980 230" role="img" aria-labelledby="proto-title proto-desc">
+          <title id="proto-title">Путь от файла proto до UDP-пакета</title>
+          <desc id="proto-desc">Файл схемы обрабатывается protoc, появляются классы C++, программа заполняет объект, сериализует его и отправляет байты по UDP.</desc>
+          <defs>
+            <marker id="proto-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#1769aa"></path></marker>
+          </defs>
+          <g font-family="Segoe UI, Arial, sans-serif">
+            <rect x="12" y="55" width="162" height="112" rx="15" fill="#edf4fb" stroke="#8baac7" stroke-width="2"></rect>
+            <text x="93" y="91" text-anchor="middle" font-size="20" font-weight="700" fill="#173f65">.proto</text>
+            <text x="93" y="121" text-anchor="middle" font-size="14" fill="#52627a">схема полей</text>
+            <text x="93" y="143" text-anchor="middle" font-size="14" fill="#52627a">и типов</text>
+            <rect x="207" y="55" width="162" height="112" rx="15" fill="#e8f7f4" stroke="#79bdb5" stroke-width="2"></rect>
+            <text x="288" y="96" text-anchor="middle" font-size="21" font-weight="700" fill="#075e59">protoc</text>
+            <text x="288" y="127" text-anchor="middle" font-size="14" fill="#52627a">генератор кода</text>
+            <rect x="402" y="55" width="162" height="112" rx="15" fill="#edf4fb" stroke="#8baac7" stroke-width="2"></rect>
+            <text x="483" y="91" text-anchor="middle" font-size="19" font-weight="700" fill="#173f65">Классы C++</text>
+            <text x="483" y="121" text-anchor="middle" font-size="14" fill="#52627a">egm.pb.h</text>
+            <text x="483" y="143" text-anchor="middle" font-size="14" fill="#52627a">egm.pb.cc</text>
+            <rect x="597" y="55" width="162" height="112" rx="15" fill="#fff4df" stroke="#d5a74c" stroke-width="2"></rect>
+            <text x="678" y="91" text-anchor="middle" font-size="19" font-weight="700" fill="#744600">Сериализация</text>
+            <text x="678" y="121" text-anchor="middle" font-size="14" fill="#52627a">объект → байты</text>
+            <text x="678" y="143" text-anchor="middle" font-size="14" fill="#52627a">и обратно</text>
+            <rect x="792" y="55" width="176" height="112" rx="15" fill="#eaf4ff" stroke="#8db8dc" stroke-width="2"></rect>
+            <text x="880" y="91" text-anchor="middle" font-size="19" font-weight="700" fill="#173f65">UDP-пакет</text>
+            <text x="880" y="121" text-anchor="middle" font-size="14" fill="#52627a">байты уходят</text>
+            <text x="880" y="143" text-anchor="middle" font-size="14" fill="#52627a">по сети</text>
+            <path d="M174 111 L200 111" stroke="#1769aa" stroke-width="4" marker-end="url(#proto-arrow)"></path>
+            <path d="M369 111 L395 111" stroke="#1769aa" stroke-width="4" marker-end="url(#proto-arrow)"></path>
+            <path d="M564 111 L590 111" stroke="#1769aa" stroke-width="4" marker-end="url(#proto-arrow)"></path>
+            <path d="M759 111 L785 111" stroke="#1769aa" stroke-width="4" marker-end="url(#proto-arrow)"></path>
+            <text x="490" y="207" text-anchor="middle" font-size="14" fill="#52627a">Обратное направление: байты → ParseFromArray → объект сообщения</text>
+          </g>
+        </svg>
+        <figcaption>Схема создана специально для урока по материалам слайдов 5–8 и 17–18.</figcaption>
+      </figure>
+
+      <ol class="step-list">
+        <li><strong>Схема.</strong> В <code>egm.proto</code> описано, какие сообщения и поля существуют.</li>
+        <li><strong>Генерация.</strong> Утилита <code>protoc</code> создаёт исходники для выбранного языка, например <code>egm.pb.h</code> и <code>egm.pb.cc</code>.</li>
+        <li><strong>Заполнение.</strong> C++-программа создаёт объект сообщения и устанавливает в нём нужные поля.</li>
+        <li><strong>Сериализация.</strong> Объект превращается в байты, которые можно отправить по UDP.</li>
+        <li><strong>Разбор ответа.</strong> Полученные байты разбираются обратно в объект с помощью сгенерированного класса.</li>
+      </ol>
+
+      <h3>Два главных сообщения в презентации</h3>
+      <div class="grid-2">
+        <article class="mini-card">
+          <h3><code>EgmSensor</code></h3>
+          <p>Сообщение внешнего устройства — в примере внешним «сенсором» выступает программа на ПК. На слайдах в нём перечислены заголовок, планируемое значение и ссылка на скорость.</p>
+          <pre><code>message EgmSensor {
+  optional EgmHeader header = 1;
+  optional EgmPlanned planned = 2;
+  optional EgmSpeedRef speedRef = 3;
+}</code></pre>
+        </article>
+        <article class="mini-card">
+          <h3><code>EgmRobot</code></h3>
+          <p>Сообщение, отправляемое контроллером. В нём могут быть заголовок, обратная связь, планируемое положение и состояние контроллера.</p>
+          <p class="small muted">Слайды также перечисляют состояние моторов, RAPID, измеренную силу и другие поля.</p>
+        </article>
+      </div>
+
+      <h3>Как читать слова в схеме</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Слово в <code>.proto</code></th><th>Понятное объяснение</th><th>Пример из слайдов</th></tr></thead>
+          <tbody>
+            <tr><td><code>message</code></td><td>Описание отдельного типа сообщения или вложенной структуры.</td><td><code>EgmSensor</code>, <code>EgmRobot</code>, <code>EgmHeader</code>.</td></tr>
+            <tr><td><code>optional</code></td><td>Поле может отсутствовать. Программа должна различать «не задано» и «задано нулём», если это важно.</td><td>Необязательное поле <code>header</code>.</td></tr>
+            <tr><td><code>required</code></td><td>В показанной версии схемы поле обязательно. Требования конкретного файла проверяй в самом <code>.proto</code>.</td><td>Компоненты времени в примере слайдов.</td></tr>
+            <tr><td><code>repeated</code></td><td>Список значений, число элементов которого задаётся данными.</td><td>Список суставов или компонентов скорости.</td></tr>
+            <tr><td><code>= 1</code></td><td>Номер поля в бинарном формате. Это не значение поля и не индекс массива.</td><td><code>header = 1</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <strong>Слайды — учебное объяснение, не замена файлу проекта.</strong>
+        Перед сборкой и написанием кода сверяй все имена, поля, регистр букв и типы
+        с <code>VLA+EGM\Egm\Egm\egm.proto</code>. Версия схемы в слайдах или пример
+        кода могут отличаться от файла в комплекте.
+      </div>
+    </section>
+
+    <section class="card" id="rapid">
+      <p class="section-kicker">Слайды 9–10</p>
+      <h2>6. RAPID подготавливает и запускает процесс EGM</h2>
+      <p>
+        На стороне контроллера работает программа RAPID. В примере презентации она
+        подготавливает EGM-сеанс, включает суставной режим, запускает обмен, а после
+        завершения сбрасывает идентификатор процесса.
+      </p>
+      <figure class="diagram">
+        <svg viewBox="0 0 960 220" role="img" aria-labelledby="rapid-title rapid-desc">
+          <title id="rapid-title">Жизненный цикл EGM в RAPID</title>
+          <desc id="rapid-desc">Сначала резервируется идентификатор EGM, настраивается UDP, активируется режим, выполняется обмен и освобождается идентификатор.</desc>
+          <defs><marker id="rapid-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#1769aa"></path></marker></defs>
+          <g font-family="Segoe UI, Arial, sans-serif">
+            <g>
+              <rect x="12" y="50" width="165" height="110" rx="14" fill="#edf4fb" stroke="#8baac7" stroke-width="2"></rect>
+              <text x="94" y="88" text-anchor="middle" font-size="17" font-weight="700" fill="#173f65">1. Получить</text>
+              <text x="94" y="116" text-anchor="middle" font-size="16" fill="#173f65">EGM ID</text>
+              <text x="94" y="140" text-anchor="middle" font-size="13" fill="#52627a">EGMGetId</text>
+            </g>
+            <g>
+              <rect x="208" y="50" width="165" height="110" rx="14" fill="#e8f7f4" stroke="#79bdb5" stroke-width="2"></rect>
+              <text x="290" y="88" text-anchor="middle" font-size="17" font-weight="700" fill="#075e59">2. Настроить</text>
+              <text x="290" y="116" text-anchor="middle" font-size="16" fill="#075e59">UDP / режим</text>
+              <text x="290" y="140" text-anchor="middle" font-size="13" fill="#52627a">EGMSetupUC</text>
+            </g>
+            <g>
+              <rect x="404" y="50" width="165" height="110" rx="14" fill="#fff4df" stroke="#d5a74c" stroke-width="2"></rect>
+              <text x="486" y="88" text-anchor="middle" font-size="17" font-weight="700" fill="#744600">3. Активировать</text>
+              <text x="486" y="116" text-anchor="middle" font-size="16" fill="#744600">суставной режим</text>
+              <text x="486" y="140" text-anchor="middle" font-size="13" fill="#52627a">EGMActJoint</text>
+            </g>
+            <g>
+              <rect x="600" y="50" width="165" height="110" rx="14" fill="#edf4fb" stroke="#8baac7" stroke-width="2"></rect>
+              <text x="682" y="88" text-anchor="middle" font-size="17" font-weight="700" fill="#173f65">4. Выполнять</text>
+              <text x="682" y="116" text-anchor="middle" font-size="16" fill="#173f65">обмен и движение</text>
+              <text x="682" y="140" text-anchor="middle" font-size="13" fill="#52627a">EGMRunJoint</text>
+            </g>
+            <g>
+              <rect x="796" y="50" width="152" height="110" rx="14" fill="#f4efff" stroke="#b8a0dc" stroke-width="2"></rect>
+              <text x="872" y="88" text-anchor="middle" font-size="17" font-weight="700" fill="#503a78">5. Завершить</text>
+              <text x="872" y="116" text-anchor="middle" font-size="16" fill="#503a78">освободить ID</text>
+              <text x="872" y="140" text-anchor="middle" font-size="13" fill="#52627a">EGMReset</text>
+            </g>
+            <path d="M177 105 L201 105" stroke="#1769aa" stroke-width="4" marker-end="url(#rapid-arrow)"></path>
+            <path d="M373 105 L397 105" stroke="#1769aa" stroke-width="4" marker-end="url(#rapid-arrow)"></path>
+            <path d="M569 105 L593 105" stroke="#1769aa" stroke-width="4" marker-end="url(#rapid-arrow)"></path>
+            <path d="M765 105 L789 105" stroke="#1769aa" stroke-width="4" marker-end="url(#rapid-arrow)"></path>
+            <text x="485" y="196" text-anchor="middle" font-size="14" fill="#52627a">Последовательность для понимания; точные параметры сверяются с ABB Application Manual и проектом.</text>
+          </g>
+        </svg>
+        <figcaption>Схема по примеру RAPID на слайдах 9–10.</figcaption>
+      </figure>
+
+      <div class="grid-2">
+        <article class="mini-card">
+          <h3><code>EGMGetId</code></h3>
+          <p>Резервирует идентификатор процесса. Последующие EGM-инструкции используют его, чтобы обращаться к этому сеансу.</p>
+        </article>
+        <article class="mini-card">
+          <h3><code>EGMSetupUC</code></h3>
+          <p>В примере слайда настраивает связь UDP для выбранного процесса и указывает режим работы.</p>
+        </article>
+        <article class="mini-card">
+          <h3><code>EGMActJoint</code></h3>
+          <p>Активирует EGM для суставного режима и задаёт параметры, связанные с инструментом, осями и ограничениями.</p>
+        </article>
+        <article class="mini-card">
+          <h3><code>EGMRunJoint</code> и <code>EGMReset</code></h3>
+          <p>Первая инструкция выполняет обмен/движение в выбранном режиме; вторая завершает сеанс и освобождает идентификатор.</p>
+        </article>
+      </div>
+
+      <div class="callout danger">
+        <strong>Не копируй числовые параметры со слайда в реальное управление.</strong>
+        Значения ограничений, скорости, времени и режимов зависят от версии RobotWare,
+        конфигурации EGM и задачи. Практикуйся сначала только на виртуальном контроллере
+        и сверяй синтаксис с официальным руководством.
+      </div>
+    </section>
+
+    <section class="card" id="cpp">
+      <p class="section-kicker">Слайды 11–18</p>
+      <h2>7. Что делает цикл C++</h2>
+      <p>
+        Программа на ПК обычно повторяет небольшой цикл: получает пакет от робота,
+        разбирает его, читает обратную связь, формирует следующий пакет и отправляет
+        его обратно. Из-за цикла обмен выглядит непрерывным.
+      </p>
+      <ol class="step-list">
+        <li><strong>Открыть UDP-сокет.</strong> Сокет — программный объект для чтения и отправки сетевых датаграмм.</li>
+        <li><strong>Принять байты.</strong> <code>udpSocket.read(...)</code> ждёт сообщение от контроллера.</li>
+        <li><strong>Разобрать сообщение.</strong> <code>ParseFromArray(...)</code> преобразует байты в объект <code>EgmRobot</code>.</li>
+        <li><strong>Прочитать обратную связь.</strong> Например, получить измеренное значение суставного угла.</li>
+        <li><strong>Сформировать команду.</strong> Заполнить объект <code>EgmSensor</code> нужными полями.</li>
+        <li><strong>Сериализовать и отправить.</strong> <code>SerializeToString(...)</code> создаёт байты; сокет отправляет их контроллеру.</li>
+      </ol>
+
+      <pre><code><span class="c-comment">// Учебная схема обмена, а не готовая программа</span>
+bytesReceived = udpSocket.read(readBuffer);
+
+<span class="c-comment">// Полученные байты становятся сообщением от робота</span>
+robotMessage.ParseFromArray(readBuffer, bytesReceived);
+qFeedback = robotMessage.feedback().joints().joints(<span class="c-number">0</span>);
+
+<span class="c-comment">// Программа подготавливает ответное сообщение</span>
+createSensorMessage(sensorMessage, qFeedback);
+sensorMessage.SerializeToString(&amp;writeBuffer);
+udpSocket.write(writeBuffer);</code></pre>
+      <p class="muted small">
+        Псевдокод основан на примерах слайдов 13–16. Реальные имена методов и полей
+        нужно брать из сгенерированных классов именно твоего <code>egm.proto</code>.
+      </p>
+
+      <h3>Что проверить в реальном исходнике</h3>
+      <ul>
+        <li>Что программа проверяет результат чтения и не разбирает пустой или повреждённый пакет.</li>
+        <li>Что сериализация и отправка завершаются успешно.</li>
+        <li>Как увеличивается <code>seqno</code> и какое сообщение задаёт <code>mtype</code>.</li>
+        <li>Какие координаты и скорости фактически заполняются и в каких единицах.</li>
+        <li>Как программа понимает, что тест закончен, и что делает при потере связи.</li>
+      </ul>
+      <div class="callout">
+        <strong>Как найти части в комплекте:</strong>
+        начни с <code>Egm\Egm\src\main_one_joint_move.cpp</code> и
+        <code>Egm\Egm\src\udp_server.cpp</code>. Сравни их с последовательностью
+        из презентации, а не с одним изолированным фрагментом кода.
+      </div>
+    </section>
+
+    <section class="card" id="orientation">
+      <p class="section-kicker">Слайды 6–8 и 17</p>
+      <h2>8. Положение — это три числа; ориентация — отдельная часть</h2>
+      <p>
+        Чтобы описать рабочий орган в пространстве, недостаточно сказать «он находится
+        в точке». Нужно также описать, в какую сторону повёрнут инструмент.
+      </p>
+      <div class="grid-3">
+        <article class="mini-card">
+          <h3><code>EgmCartesian</code></h3>
+          <p><code>x, y, z</code> — координаты позиции. В слайдах указаны миллиметры.</p>
+        </article>
+        <article class="mini-card">
+          <h3><code>EgmEuler</code></h3>
+          <p><code>x, y, z</code> — углы поворота вокруг осей. В презентации указаны градусы.</p>
+        </article>
+        <article class="mini-card">
+          <h3><code>EgmQuaternion</code></h3>
+          <p>Четыре компонента ориентации. Это другой математический формат, а не ещё четыре координаты позиции.</p>
+        </article>
+      </div>
+      <p>
+        На слайде указано, что поза задаётся относительно correction frame,
+        связанного с настройкой <code>EGMActPose</code>. Значит, нельзя автоматически
+        считать, что <code>x, y, z</code> отсчитываются от «центра комнаты» или любой
+        другой привычной точки. Сначала нужно выяснить, какая система координат
+        выбрана в проекте и настройках контроллера.
+      </p>
+      <div class="callout warn">
+        В презентации есть потенциальная неоднозначность: в одном месте массив
+        суставов подписан как градусы в секунду, а в другом — как градусы. Позиция и
+        скорость — разные величины. Проверяй смысл поля по родительскому сообщению
+        и руководству ABB, а не только по типу <code>EgmJoints</code>.
+      </div>
+      <p>
+        Слайды также говорят: если в одном сообщении присутствуют Euler-углы и
+        quaternion, приоритет может иметь Euler-ориентация. Перед использованием
+        такого сочетания это правило следует подтвердить по версии ABB Application
+        Manual и локальному файлу схемы.
+      </p>
+    </section>
+
+    <section class="card" id="build">
+      <p class="section-kicker">Слайды 11–12</p>
+      <h2>9. Зачем проекту CMake и <code>protoc</code></h2>
+      <p>
+        Чтобы C++-программа могла пользоваться типами из <code>egm.proto</code>,
+        сначала генерируются исходники Protobuf, а затем компилятор собирает их
+        вместе с кодом UDP-клиента.
+      </p>
+      <ol class="step-list">
+        <li><strong><code>egm.proto</code></strong> описывает формат EGM-сообщений.</li>
+        <li><strong><code>protoc</code></strong> создаёт <code>egm.pb.h</code> и <code>egm.pb.cc</code>.</li>
+        <li><strong>CMake</strong> описывает, какие файлы собирать, где находятся заголовки и библиотеки.</li>
+        <li><strong>MinGW</strong> компилирует C++-исходники и связывает их с библиотекой Protobuf и сетевыми библиотеками Windows.</li>
+      </ol>
+      <p>
+        В комплекте проекта уже есть каталог <code>lib\protobuf_installed</code>
+        с библиотекой Protobuf под MinGW. Это не означает, что её нужно повторно
+        «устанавливать» поверх другой сборки. Сначала нужно убедиться, что CMake
+        действительно использует совместимый MinGW.
+      </p>
+      <div class="callout teal">
+        Это раздел для понимания устройства сборки, а не команда к запуску прямо
+        сейчас. Перед сборкой сверим <code>Readme.txt</code>,
+        <code>CMakeLists.txt</code> и путь к компилятору; не будем смешивать
+        MinGW из комплекта с другим GCC случайным образом.
+      </div>
+    </section>
+
+    <section class="card" id="assignments">
+      <p class="section-kicker">Слайды 19–22</p>
+      <h2>10. Что означают практические задания 4 и 5</h2>
+      <div class="grid-2">
+        <article class="mini-card">
+          <span class="pill">Задание 4</span>
+          <h3>Кинематическая модель и типовые движения</h3>
+          <p>Построить модель манипулятора и понять, как задаётся движение инструмента по прямой или по кругу.</p>
+          <ul>
+            <li>Разметить звенья, суставы и систему координат.</li>
+            <li>Различать заданный путь и отдельные целевые позы.</li>
+            <li>Сравнить планируемое положение с обратной связью.</li>
+          </ul>
+        </article>
+        <article class="mini-card">
+          <span class="pill">Задание 5</span>
+          <h3>Сборка деталей с пазами и данные силы</h3>
+          <p>Задача требует не только дойти до цели, но и учитывать контакт инструмента с деталью.</p>
+          <ul>
+            <li>Понимать, где расположены деталь, инструмент и точки подхода.</li>
+            <li>Получать силовые/моментные измерения и сопоставлять их с движением.</li>
+            <li>Обрабатывать ошибки контакта, а не продолжать движение вслепую.</li>
+          </ul>
+        </article>
+      </div>
+
+      <h3>Важное различие в примере задания 5</h3>
+      <p>
+        В слайдах показан отдельный фрагмент RAPID: получить вектор силы и момента
+        через <code>FCGetForce</code>, упаковать его в сырые байты с помощью
+        <code>PackRawBytes</code> и отправить через UDP-сокет
+        <code>SocketSendTo</code>.
+      </p>
+      <div class="callout warn">
+        Этот фрагмент с сырыми байтами — не то же самое, что сообщение EGM
+        <code>EgmSensor</code>, сериализованное через Protobuf. Это отдельный пример
+        обмена данными. Адрес и порт на слайдах зависят от учебной сети; не используй
+        их без подтверждения куратора.
+      </div>
+      <p>
+        Шесть передаваемых величин описывают три составляющие силы и три составляющие
+        момента: <code>Fx, Fy, Fz, Tx, Ty, Tz</code>. Перед интерпретацией результата
+        нужно уточнить единицы, систему координат, направление знаков и то, как
+        настроен датчик силы/момента.
+      </p>
+    </section>
+
+    <section class="card" id="study">
+      <p class="section-kicker">План занятий</p>
+      <h2>11. Как изучить материал без перегрузки</h2>
+      <p>Не пытайся за один вечер запомнить все типы сообщений. Разбей презентацию на три прохода.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Проход</th><th>Слайды</th><th>Что понять</th><th>Что записать</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Общая картина</strong></td>
+              <td>2–4</td>
+              <td>Кто отправляет данные, какие бывают режимы EGM, что делает RAPID и что делает ПК.</td>
+              <td>Нарисуй две стрелки: команда к контроллеру и обратная связь от него.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Формат данных</strong></td>
+              <td>5–8, 17–18</td>
+              <td>Чем отличаются <code>EgmSensor</code> и <code>EgmRobot</code>; зачем нужен <code>.proto</code>; что делают <code>protoc</code> и сериализация.</td>
+              <td>Нарисуй дерево полей двух сообщений и пометь поля, которые пока непонятны.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Путь пакета</strong></td>
+              <td>9–16</td>
+              <td>Как RAPID запускает сеанс и как C++ принимает, разбирает, формирует и отправляет пакет.</td>
+              <td>Пронумеруй 6–8 действий одного обмена от чтения UDP до отправки следующего сообщения.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Задачи</strong></td>
+              <td>19–22</td>
+              <td>Как EGM связан с движением по пути и почему силы/моменты важны при сборке с контактом.</td>
+              <td>Отдельно отметь, где используется EGM/Protobuf, а где — собственный UDP-пакет из сырых байтов.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        <strong>После каждого прохода:</strong> закрой презентацию и попробуй пересказать
+        тему своими словами за одну минуту. Если не получается — выпиши конкретный
+        термин или шаг, а не перечитывай все слайды сначала.
+      </div>
+      <h3>Рабочий лист для заметок</h3>
+      <ul>
+        <li>Вопрос, на который отвечает этот слайд:</li>
+        <li>Что отправляется от ПК к контроллеру:</li>
+        <li>Что возвращается от контроллера:</li>
+        <li>Какой термин надо проверить в руководстве ABB:</li>
+        <li>Какой вопрос задать куратору:</li>
+      </ul>
+    </section>
+
+    <section class="card" id="check">
+      <p class="section-kicker">Закрепление</p>
+      <h2>12. Проверь себя</h2>
+      <p>Попробуй ответить до того, как раскрывать подсказки.</p>
+      <details>
+        <summary>1. В чём разница между EGM, Protobuf и UDP?</summary>
+        <p>EGM — интерфейс внешнего ведения движения ABB; Protobuf описывает и сериализует сообщения; UDP передаёт датаграммы по сети.</p>
+      </details>
+      <details>
+        <summary>2. Чем суставная цель отличается от декартовой?</summary>
+        <p>Суставная цель задаёт углы сочленений. Декартова задаёт позицию инструмента и его ориентацию в выбранной системе координат.</p>
+      </details>
+      <details>
+        <summary>3. Кто обычно отправляет <code>EgmRobot</code>, а кто — <code>EgmSensor</code> в учебной схеме?</summary>
+        <p>Контроллер отправляет состояние в <code>EgmRobot</code>; внешний ПК формирует <code>EgmSensor</code> для передачи внешних данных/указаний.</p>
+      </details>
+      <details>
+        <summary>4. Что делает <code>protoc</code>?</summary>
+        <p>Генерирует исходники для языка программирования на основе схемы <code>.proto</code>.</p>
+      </details>
+      <details>
+        <summary>5. Что делает <code>ParseFromArray</code> в показанном C++-примере?</summary>
+        <p>Пытается разобрать полученные байты и заполнить ими объект Protobuf-сообщения.</p>
+      </details>
+      <details>
+        <summary>6. Почему значение IP-адреса из слайда нельзя автоматически копировать в свой компьютер?</summary>
+        <p>Оно относится к конкретной сети и конфигурации. Адрес, порт, интерфейс и брандмауэр нужно проверить для своей учебной ячейки.</p>
+      </details>
+      <details>
+        <summary>7. В чём разница между сообщением Protobuf и «сырыми байтами» задания 5?</summary>
+        <p>Protobuf кодирует структуру по схеме и разбирается сгенерированной библиотекой. В примере задания 5 значения упаковываются в собственный бинарный пакет напрямую.</p>
+      </details>
+      <details>
+        <summary>8. Почему один только отправленный пакет не доказывает, что робот достиг цели?</summary>
+        <p>Нужно проверить принятие команды, состояние контроллера и фактическую обратную связь; UDP сам по себе не подтверждает доставку каждого пакета.</p>
+      </details>
+      <details>
+        <summary>9. Что нужно сделать до запуска программы, которая может двигать манипулятор?</summary>
+        <p>Проверить исходный код, режим контроллера, IP/порт и параметры движения; первый запуск проводить на виртуальном контроллере и по инструкциям к учебной ячейке.</p>
+      </details>
+
+      <h3>Мини-словарь</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Термин</th><th>Коротко</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Манипулятор</strong></td><td>Роботизированная рука из звеньев и сочленений.</td></tr>
+            <tr><td><strong>Сустав</strong></td><td>Сочленение, которое позволяет звеньям менять взаимное положение.</td></tr>
+            <tr><td><strong>Инструмент / TCP</strong></td><td>Рабочая точка на конце робота, например центр захвата; конкретный TCP задаётся в настройках.</td></tr>
+            <tr><td><strong>RAPID</strong></td><td>Язык программирования и выполнения задач на контроллерах ABB.</td></tr>
+            <tr><td><strong>EGM</strong></td><td>Интерфейс ABB для обмена внешними данными движения и обратной связью.</td></tr>
+            <tr><td><strong>UDP</strong></td><td>Сетевой транспорт с датаграммами без встроенной гарантии доставки и порядка.</td></tr>
+            <tr><td><strong>Protobuf</strong></td><td>Формат описания и сериализации структурированных сообщений.</td></tr>
+            <tr><td><strong>Сериализация</strong></td><td>Преобразование объекта в последовательность байтов.</td></tr>
+            <tr><td><strong>Обратная связь</strong></td><td>Данные о фактическом или измеренном состоянии системы.</td></tr>
+            <tr><td><strong>Кинематика</strong></td><td>Связь между углами суставов и положением/ориентацией инструмента.</td></tr>
+            <tr><td><strong>Кватернион</strong></td><td>Способ представления пространственной ориентации четырьмя числами.</td></tr>
+            <tr><td><strong>Датаграмма</strong></td><td>Отдельный UDP-пакет, отправленный по сети.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="caveats">
+      <p class="section-kicker">На что обратить внимание</p>
+      <h2>13. Где презентацию нужно перепроверять</h2>
+      <ul>
+        <li><strong>Версия:</strong> на слайдах упомянут Application Manual для EGM RW6. Точная версия RobotWare в твоей виртуальной ячейке может отличаться.</li>
+        <li><strong>Схема:</strong> учебный фрагмент <code>.proto</code> может не совпадать с <code>Egm\Egm\egm.proto</code> из архива. Для сборки и кода используй локальную схему проекта.</li>
+        <li><strong>Имена:</strong> написание полей, регистр букв и методы C++ сверяй с реально сгенерированными классами.</li>
+        <li><strong>Единицы:</strong> позиция, угол, скорость и момент имеют разные единицы. В презентации есть неоднозначная подпись для массива суставов.</li>
+        <li><strong>Система координат:</strong> проверяй correction frame, инструмент и рабочую систему, а не предполагай, что все координаты отсчитываются от одной точки.</li>
+        <li><strong>Сеть:</strong> IP и порт из практического слайда не универсальны; используй параметры своего контроллера только после проверки.</li>
+        <li><strong>Безопасность:</strong> слайды служат учебным объяснением. Движение реального робота — только по правилам лаборатории и под надзором специалиста.</li>
+      </ul>
+      <div class="callout danger">
+        <strong>Безопасный порядок:</strong> сначала читать и понимать код → собрать проект →
+        проверить виртуальный контроллер → выполнить минимальный тест в симуляции →
+        обсудить результаты с куратором. Не подключай реальный робот и не повышай
+        параметры движения самостоятельно.
+      </div>
+    </section>
+
+    <section class="card" id="sources">
+      <p class="section-kicker">Материалы</p>
+      <h2>Источники и куда смотреть дальше</h2>
+      <ul class="source-list">
+        <li>Исходная презентация: <code>Робототехническое манипулирование объектами Раздел 4-5.pptx</code>, слайды 2–22.</li>
+        <li>Руководство ABB, указанное в презентации: <a href="https://library.abb.com/d/3HAC073319-001" target="_blank" rel="noreferrer">Application Manual — Externally Guided Motion RW6</a>.</li>
+        <li>Схема сообщений проекта: <code>VLA+EGM\Egm\Egm\egm.proto</code>.</li>
+        <li>Пример движения одним суставом: <code>VLA+EGM\Egm\Egm\src\main_one_joint_move.cpp</code>.</li>
+        <li>UDP-код примера: <code>VLA+EGM\Egm\Egm\src\udp_server.cpp</code>.</li>
+        <li>Инструкция по сборке: <code>VLA+EGM\Egm\Egm\Readme.txt</code> и <code>CMakeLists.txt</code>.</li>
+      </ul>
+      <p class="muted small">
+        Схемы в этом уроке нарисованы специально для объяснения материала и встроены
+        в HTML. Внешние изображения не используются, поэтому документ можно читать
+        без подключения к интернету; ссылка на руководство ABB открывается онлайн.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-box">
+      <strong>Главное в одном предложении:</strong> C++-программа формирует данные,
+      Protobuf превращает их в байты, UDP доставляет их контроллеру, RAPID запускает
+      и ограничивает процесс EGM, а ответ контроллера нужно разобрать и проверить.
+      Изучай каждый переход отдельно — тогда весь стек перестанет выглядеть как набор
+      незнакомых сокращений.
+    </div>
+  </footer>
+</body>
+</html>

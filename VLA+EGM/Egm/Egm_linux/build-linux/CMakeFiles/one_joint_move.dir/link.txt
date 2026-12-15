@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/one_joint_move.dir/src/main_one_joint_move.cpp.o CMakeFiles/one_joint_move.dir/src/udp_server.cpp.o CMakeFiles/one_joint_move.dir/egm.pb.cc.o -o "/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/bin/one_joint_move"  /usr/lib/x86_64-linux-gnu/libprotobuf.so 

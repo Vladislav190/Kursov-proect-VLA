@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>EGM с нуля: протокол, сообщения и код</title>
+<style>
+  :root{
+    --bg:#fbfbfa; --fg:#1f2328; --muted:#5b6470; --line:#d8dde3;
+    --code-bg:#f4f6f8; --accent:#0b6bcb; --warn:#b45309; --ok:#0f7b46;
+    --robot:#8b3dff; --pc:#0b8a6b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:16px/1.65 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  main{max-width:920px; margin:0 auto}
+  h1{font-size:32px; line-height:1.25; margin:0 0 8px}
+  h2{font-size:24px; margin:48px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line)}
+  h3{font-size:19px; margin:28px 0 8px}
+  h4{font-size:16px; margin:20px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0 10px 22px; padding:0}
+  li{margin:6px 0}
+  code{
+    font-family:"Cascadia Mono",Consolas,"Courier New",monospace; font-size:.92em;
+    background:#eef1f4; padding:1px 5px; border-radius:4px; white-space:nowrap;
+  }
+  pre{
+    background:var(--code-bg); border:1px solid var(--line); border-left:4px solid var(--accent);
+    border-radius:6px; padding:14px 16px; overflow-x:auto; margin:14px 0;
+  }
+  pre code{background:none; padding:0; white-space:pre; font-size:13.5px; line-height:1.55}
+  .ln{color:#9aa4b0; user-select:none; display:inline-block; min-width:2.4em; text-align:right; margin-right:12px}
+  table{border-collapse:collapse; width:100%; margin:16px 0; font-size:15px}
+  th,td{border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top}
+  th{background:#eef1f4; font-weight:600}
+  .lead{font-size:18px; color:var(--muted); margin:0 0 24px}
+  .box{border-radius:8px; padding:14px 16px; margin:18px 0; border:1px solid var(--line); background:#fff}
+  .box .t{font-weight:700; display:block; margin-bottom:6px}
+  .analogy{border-left:4px solid var(--robot); background:#faf7ff}
+  .warn{border-left:4px solid var(--warn); background:#fffbeb}
+  .ok{border-left:4px solid var(--ok); background:#f3fbf6}
+  .note{border-left:4px solid var(--accent); background:#f4f8fe}
+  details{border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin:10px 0; background:#fff}
+  summary{cursor:pointer; font-weight:600; color:var(--accent)}
+  details[open] summary{margin-bottom:8px}
+  .toc{background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin:24px 0}
+  .toc ol{margin:6px 0 0 20px}
+  .toc a{color:var(--accent); text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  .flow{display:flex; flex-direction:column; gap:10px; margin:20px 0}
+  .row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .pill{padding:8px 14px; border-radius:999px; font-size:14px; font-weight:600; white-space:nowrap}
+  .pill.robot{background:#f3ebff; color:#5a1fb5; border:1px solid #d9c4ff}
+  .pill.pc{background:#e7f7f2; color:#0a6b52; border:1px solid #b9e6d8}
+  .pill.neutral{background:#eef1f4; color:#3a424c; border:1px solid var(--line)}
+  .arrow{color:var(--muted); font-size:14px}
+  .tag{display:inline-block; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:2px 8px; border-radius:4px}
+  .tag.robot{background:#f3ebff; color:#5a1fb5}
+  .tag.pc{background:#e7f7f2; color:#0a6b52}
+  .small{font-size:14px; color:var(--muted)}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media (max-width:720px){ .two{grid-template-columns:1fr} }
+  .card{border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:#fff}
+  .card h4{margin-top:0}
+  .err{border-left:4px solid #c2410c; background:#fff7ed}
+  .num{display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; font-size:13px; font-weight:700; margin-right:8px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EGM с нуля: протокол, сообщения и код</h1>
+<p class="lead">Полный разбор <code>egm.proto</code> и его использования в <code>main_one_joint_move.cpp</code>. Без предположений: всё ниже опирается на строки файлов проекта.</p>
+
+<div class="toc">
+<strong>Содержание</strong>
+<ol>
+  <li><a href="#why">Зачем вообще нужен протокол</a></li>
+  <li><a href="#protobuf">Что такое Protobuf и зачем файл <code>.proto</code></a></li>
+  <li><a href="#two">Два сообщения: кто кому что говорит</a></li>
+  <li><a href="#fields">Поля, номера полей и <code>optional</code>/<code>required</code>/<code>repeated</code></a></li>
+  <li><a href="#units">Единицы измерения</a></li>
+  <li><a href="#planned">Самое важное: <code>planned</code> против <code>feedBack</code></a></li>
+  <li><a href="#mtype">Тип сообщения <code>mtype</code></a></li>
+  <li><a href="#seqno">Номера и время: <code>seqno</code>, <code>tm</code></a></li>
+  <li><a href="#states">Приборная панель: состояния робота</a></li>
+  <li><a href="#flow">Полный цикл обмена</a></li>
+  <li><a href="#code">Как это выглядит в коде</a></li>
+  <li><a href="#gap">Почему сейчас нельзя доказать, что робот доехал</a></li>
+  <li><a href="#others">Сторонние примеры для сравнения</a></li>
+  <li><a href="#quiz">Самопроверка</a></li>
+  <li><a href="#glossary">Словарь терминов</a></li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="why">1. Зачем вообще нужен протокол</h2>
+
+<p>Робот и твоя программа — две разные программы на двух разных машинах (пусть и виртуальных). Они общаются по сети пакетами. Внутри пакета — просто байты. Чтобы получатель понял, что эти байты значат, нужна <strong>договорённость о формате</strong>: в каком порядке идут данные, сколько их, в каких единицах.</p>
+
+<p>Такая договорённость и называется <strong>протоколом</strong>. В EGM она записана в файле <code>egm.proto</code>.</p>
+
+<div class="box analogy">
+<span class="t">Аналогия: бланк заказа</span>
+<p>Представь, что ты отправляешь на склад бумажный бланк. Если на бланке нет номеров пунктов и подписей, кладовщик не поймёт, где количество, а где адрес. Протокол — это и есть заранее напечатанный бланк с пронумерованными полями. Обе стороны используют один и тот же бланк, поэтому понимают друг друга без лишних слов.</p>
+</div>
+
+<p>Плохой протокол — «пришли текст, а я попробую угадать». Хороший — «поле 1: номер сообщения, поле 2: время, поле 3: тип». Именно так устроен <code>egm.proto</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="protobuf">2. Что такое Protobuf и зачем файл <code>.proto</code></h2>
+
+<p>Protobuf (Protocol Buffers) — формат сериализации от Google. Идея простая:</p>
+
+<ol>
+  <li>Ты <strong>один раз описываешь структуру данных</strong> в текстовом файле <code>.proto</code>.</li>
+  <li>Утилита <code>protoc</code> <strong>генерирует код</strong> на C++ (или другом языке): классы с методами заполнения и разбора.</li>
+  <li>В своей программе ты <strong>заполняешь объект</strong> и вызываешь <code>SerializeToString()</code> — получаешь байты. На другой стороне вызываешь <code>ParseFromArray()</code> — получаешь обратно объект.</li>
+</ol>
+
+<div class="box analogy">
+<span class="t">Аналогия: чертёж и деталь</span>
+<p><code>egm.proto</code> — это чертёж. <code>protoc</code> — станок. <code>egm.pb.h</code> и <code>egm.pb.cc</code> — готовые детали, которые станок выточил по чертежу. В своей программе ты работаешь только с деталями и никогда не трогаешь напильником байты вручную.</p>
+</div>
+
+<p>В проекте это видно буквально:</p>
+
+<pre><code><span class="ln">5</span>#include "egm.pb.h" // сгенерировано с помощью Google protoc.exe</code></pre>
+
+<p>Обрати внимание: <code>egm.pb.h</code> и <code>egm.pb.cc</code> <strong>не написаны человеком</strong>. Их создаёт <code>protoc</code> при сборке из <code>egm.proto</code>. Поэтому их нельзя править руками — при следующей сборке правки исчезнут.</p>
+
+<h3>Сравнение с JSON</h3>
+<p>Чтобы стало совсем понятно, вот одни и те же данные в двух видах.</p>
+
+<div class="two">
+<div class="card">
+<h4>JSON (текст, читается глазами)</h4>
+<pre><code>{
+  "header": {
+    "seqno": 801,
+    "tm": 3812713,
+    "mtype": 2
+  },
+  "feedBack": {
+    "joints": [0, 0, 20, 0, 15.4, 0]
+  },
+  "motorState": { "state": 1 },
+  "mciState": { "state": 3 }
+}</code></pre>
+<p class="small">Понятно человеку, но длинно и медленно разбирать.</p>
+</div>
+<div class="card">
+<h4>Protobuf (байты, читает программа)</h4>
+<pre><code>08 99 06 10 E9 E0 D0 01
+12 0E 0A 0C 00 00 00 ...
+20 08 28 18</code></pre>
+<p class="small">Коротко и быстро, но глазами не прочитаешь — нужен <code>.proto</code>.</p>
+</div>
+</div>
+
+<p>Главный компромисс: Protobuf <strong>компактнее и быстрее</strong> JSON, но <strong>не читается без схемы</strong>. Поэтому схема (<code>egm.proto</code>) — не формальность, а единственный способ понять байты.</p>
+
+<h3>Что именно генерируется</h3>
+<p>Для каждого поля <code>xxx</code> в классе появляются методы:</p>
+
+<table>
+<tr><th>Метод</th><th>Что делает</th><th>Пример из проекта</th></tr>
+<tr><td><code>set_xxx(value)</code></td><td>записать значение</td><td><code>pHeader-&gt;set_seqno(...)</code></td></tr>
+<tr><td><code>xxx()</code></td><td>прочитать значение</td><td><code>_robotMessage.header().seqno()</code></td></tr>
+<tr><td><code>has_xxx()</code></td><td>проверить, пришло ли поле</td><td><code>has_feedback()</code></td></tr>
+<tr><td><code>add_xxx(value)</code></td><td>добавить элемент в список (<code>repeated</code>)</td><td><code>pJoints-&gt;add_joints(0)</code></td></tr>
+<tr><td><code>xxx_size()</code></td><td>сколько элементов в списке</td><td><code>fb.joints_size()</code></td></tr>
+<tr><td><code>set_allocated_xxx(ptr)</code></td><td>передать владение вложенным объектом</td><td><code>pSensorMessage-&gt;set_allocated_planned(pPlanned)</code></td></tr>
+</table>
+
+<div class="box warn">
+<span class="t">Важная деталь, на которой легко обжечься</span>
+<p>В сгенерированном <code>egm.pb.h</code> имена методов приведены к нижнему регистру: в <code>.proto</code> поле называется <code>feedBack</code>, а метод — <code>feedback()</code>. То же с <code>motorState</code> → <code>motorstate()</code>, <code>mciConvergenceMet</code> → <code>mciconvergencemet()</code>. Компилятор подскажет («did you mean...»), но лучше знать заранее.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="two">3. Два сообщения: кто кому что говорит</h2>
+
+<p>Весь EGM — это диалог из двух реплик, повторяющийся много раз в секунду.</p>
+
+<div class="flow">
+  <div class="row">
+    <span class="pill robot">EgmRobot</span>
+    <span class="arrow">──────────────►</span>
+    <span class="pill neutral">твоя программа</span>
+    <span class="small">«я здесь, вот моя измеренная поза, моторы включены»</span>
+  </div>
+  <div class="row">
+    <span class="pill neutral">твоя программа</span>
+    <span class="arrow">──────────────►</span>
+    <span class="pill pc">EgmSensor</span>
+    <span class="small">«понял, двигайся вот сюда»</span>
+  </div>
+</div>
+
+<div class="box analogy">
+<span class="t">Аналогия: разговор по рации</span>
+<p>Робот каждые 4 мс говорит в рацию: «я нахожусь в точке А». Твоя программа отвечает: «принял, иди в точку Б». Через 4 мс робот снова: «я нахожусь в точке А.2». И так, пока не дойдёт до Б. Если твоя программа замолчит — робот остановится и завершит сессию по таймауту.</p>
+<p><strong>Ключевое:</strong> это не «отправил команду и забыл». Это непрерывный диалог с частотой 250 раз в секунду.</p>
+</div>
+
+<h3>Кто есть кто по именам</h3>
+
+<table>
+<tr><th>Сообщение</th><th>Направление</th><th>Роль</th><th>Запоминалка</th></tr>
+<tr><td><code>EgmRobot</code></td><td><span class="tag robot">контроллер → ПК</span></td><td>данные о роботе</td><td><strong>Robot</strong> — от робота</td></tr>
+<tr><td><code>EgmSensor</code></td><td><span class="tag pc">ПК → контроллер</span></td><td>команда от внешней программы</td><td><strong>Sensor</strong> — от «датчика», то есть от нас</td></tr>
+</table>
+
+<p>В самом файле это написано в первых строках:</p>
+
+<pre><code><span class="ln">3</span>// сообщения типа EgmRobot отправляются из контроллера робота
+<span class="ln">4</span>// сообщения типа EgmSensor отправляются в контроллер робота</code></pre>
+
+<h3>Состав сообщений</h3>
+
+<pre><code><span class="ln">157</span>message EgmRobot
+<span class="ln">158</span>{
+<span class="ln">159</span>    optional EgmHeader             header = 1;
+<span class="ln">160</span>    optional EgmFeedBack           feedBack = 2;   // измеренная поза
+<span class="ln">161</span>    optional EgmPlanned            planned = 3;    // опорная поза контроллера
+<span class="ln">162</span>
+<span class="ln">163</span>    optional EgmMotorState         motorState = 4;
+<span class="ln">164</span>    optional EgmMCIState           mciState = 5;
+<span class="ln">165</span>    optional bool                  mciConvergenceMet = 6;
+<span class="ln">166</span>    optional EgmTestSignals        testSignals = 7;
+<span class="ln">167</span>    optional EgmRapidCtrlExecState rapidExecState = 8;
+<span class="ln">168</span>    optional EgmMeasuredForce      measuredForce = 9;
+<span class="ln">169</span>    optional double                utilizationRate = 10;
+<span class="ln">170</span>}</code></pre>
+
+<pre><code><span class="ln">174</span>message EgmSensor
+<span class="ln">175</span>{
+<span class="ln">176</span>    optional EgmHeader   header = 1;
+<span class="ln">177</span>    optional EgmPlanned  planned = 2;   // куда двигаться
+<span class="ln">178</span>    optional EgmSpeedRef speedRef = 3;  // необязательное упреждение по скорости
+<span class="ln">179</span>}</code></pre>
+
+<div class="box ok">
+<span class="t">Вывод, который нужно запомнить наизусть</span>
+<p>Сравни два списка полей. В <code>EgmRobot</code> десять полей, в <code>EgmSensor</code> — три. И среди этих трёх <strong>нет <code>feedBack</code></strong>.</p>
+<p>Это значит: <strong>измеренную позу физически невозможно «положить на сторону ПК» в ответе</strong>. Она существует только внутри входящего <code>EgmRobot</code>. Твоя программа может её прочитать и использовать, но не может её отправить обратно как отдельное поле — такого поля в исходящем сообщении просто нет.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="fields">4. Поля, номера полей и <code>optional</code>/<code>required</code>/<code>repeated</code></h2>
+
+<p>Разберём одну строку по частям:</p>
+
+<pre><code>optional EgmFeedBack feedBack = 2;
+   │          │         │        │
+   │          │         │        └── номер поля (тег) в двоичном формате
+   │          │         └────────── имя поля в коде
+   │          └──────────────────── тип
+   └─────────────────────────────── правило: необязательное</code></pre>
+
+<h3>Правила полей</h3>
+
+<table>
+<tr><th>Слово</th><th>Смысл</th><th>Аналогия</th></tr>
+<tr><td><code>required</code></td><td>поле обязано быть. Без него сообщение считается неинициализированным</td><td>обязательный пункт в анкете</td></tr>
+<tr><td><code>optional</code></td><td>поле может отсутствовать; проверяется через <code>has_xxx()</code></td><td>необязательный пункт</td></tr>
+<tr><td><code>repeated</code></td><td>список значений; заполняется через <code>add_xxx()</code></td><td>таблица с произвольным числом строк</td></tr>
+</table>
+
+<p>Примеры из файла:</p>
+<ul>
+<li><code>required double x = 1;</code> — координата <code>x</code> обязательна (<code>egm.proto:30</code>);</li>
+<li><code>repeated double joints = 1;</code> — массив углов (<code>egm.proto:73</code>);</li>
+<li><code>optional EgmHeader header = 1;</code> — заголовок может не прийти (<code>egm.proto:159</code>).</li>
+</ul>
+
+<h3>Зачем номера полей <code>= 1</code>, <code>= 2</code>, <code>= 3</code></h3>
+
+<p>Это не «порядковый номер для красоты». В двоичном формате каждое поле начинается с <strong>тега</strong>, в котором закодирован номер поля и тип данных. Упрощённо:</p>
+
+<pre><code>тег = (номер_поля &lt;&lt; 3) | тип_данных
+
+поле 1 (seqno), тип 0 (целое), значение 5:
+  тег  = (1 &lt;&lt; 3) | 0 = 8 = 0x08
+  байты: 08 05</code></pre>
+
+<p>Из этого следуют два практических правила:</p>
+<ol>
+<li><strong>Номера полей менять нельзя</strong> — иначе старая и новая версии программы перестанут понимать друг друга.</li>
+<li><strong>Имена полей менять можно</strong> — они в байтах не передаются, только в исходном коде.</li>
+</ol>
+
+<div class="box analogy">
+<span class="t">Аналогия: номера пунктов в бланке</span>
+<p>В бланке написано «п. 2 — фамилия». Можно переименовать подпись на «п. 2 — кто вы», и кладовщик всё равно поймёт, потому что смотрит на <strong>номер</strong>, а не на подпись. Но если поменять нумерацию, бланки старого и нового образца перестанут совпадать.</p>
+</div>
+
+<h3><code>set_allocated_...</code> — передача владения</h3>
+
+<p>В коде проекта используется не <code>set_...</code>, а <code>set_allocated_...</code>:</p>
+
+<pre><code><span class="ln">33</span>EgmPlanned* pPlanned = new EgmPlanned();
+<span class="ln">34</span>pPlanned-&gt;set_allocated_joints(pJoints);
+<span class="ln">35</span>pSensorMessage-&gt;set_allocated_planned(pPlanned);</code></pre>
+
+<p>Разница: <code>set_xxx()</code> <em>копирует</em> объект, а <code>set_allocated_xxx()</code> <em>забирает указатель</em> и сам его освободит. Это экономит копирование, но требует дисциплины: после передачи указателя нельзя делать <code>delete</code> самому — будет двойное освобождение.</p>
+
+<!-- ============================================================ -->
+<h2 id="units">5. Единицы измерения</h2>
+
+<p>Единицы не видны в числе. Их задаёт только протокол — и это одна из самых частых причин «робот дёрнулся не туда».</p>
+
+<table>
+<tr><th>Поле</th><th>Единица</th><th>Строка</th><th>Что значит на практике</th></tr>
+<tr><td><code>EgmJoints.joints</code></td><td>градусы</td><td>71</td><td><code>90</code> — это прямой угол</td></tr>
+<tr><td><code>EgmCartesian.x/y/z</code></td><td>мм</td><td>28</td><td><code>20</code> — это 2 см, а не 20 м</td></tr>
+<tr><td><code>EgmEuler.x/y/z</code></td><td>градусы</td><td>46</td><td>ориентация</td></tr>
+<tr><td><code>EgmClock.sec/usec</code></td><td>с / мкс</td><td>53</td><td>время от 01.01.1970</td></tr>
+<tr><td><code>EgmHeader.tm</code></td><td>мс</td><td>15</td><td>метка времени контроллера</td></tr>
+</table>
+
+<div class="box warn">
+<span class="t">Почему это критично именно для движения по Z</span>
+<p>Когда ты будешь задавать <code>planned.cartesian.pos.z = 20</code>, число 20 не содержит единицы. Ошибка «в градусах вместо миллиметров» не даст ошибку компиляции — она даст либо незаметное движение, либо рывок, который EGM остановит по ограничению <code>MaxSpeedDeviation</code> из RAPID.</p>
+</div>
+
+<p>Отдельно про <code>EgmPose</code> (<code>egm.proto:59–64</code>): поза задаётся <strong>относительно кадра коррекции</strong>, который указан в RAPID-инструкции <code>EGMActPose</code>. То есть «20 мм по Z» — это 20 мм не «вообще», а в конкретной системе координат, которую надо знать.</p>
+
+<pre><code><span class="ln">59</span>message EgmPose  // Поза ... относительно кадра коррекции, заданного EGMActPose
+<span class="ln">60</span>{
+<span class="ln">61</span>    optional EgmCartesian  pos = 1;     // позиция, мм
+<span class="ln">62</span>    optional EgmQuaternion orient = 2;  // кватернион
+<span class="ln">63</span>    optional EgmEuler      euler = 3;   // углы Эйлера, градусы
+<span class="ln">64</span>}</code></pre>
+
+<div class="box note">
+<span class="t">Ловушка с ориентацией</span>
+<p>Комментарий в строке 35–36: <em>«Если отправлены оба, приоритет имеют углы Эйлера»</em>. То есть если заполнить и <code>orient</code>, и <code>euler</code>, контроллер возьмёт <code>euler</code>, а кватернион проигнорирует. Правило: заполняй <strong>ровно один</strong> вариант ориентации.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="planned">6. Самое важное: <code>planned</code> против <code>feedBack</code></h2>
+
+<p>Это то место, где чаще всего путаются. Два поля выглядят одинаково, потому что у них один и тот же тип структуры, но смысл противоположный.</p>
+
+<pre><code><span class="ln">81</span>message EgmPlanned   // запланированная позиция (источник: контроллер или датчик)
+<span class="ln">83</span>{
+<span class="ln">84</span>    optional EgmJoints  joints = 1;
+<span class="ln">85</span>    optional EgmPose    cartesian = 2;
+<span class="ln">86</span>    optional EgmJoints  externalJoints = 3;
+<span class="ln">87</span>    optional EgmClock   time = 4;
+<span class="ln">88</span>}
+
+<span class="ln">104</span>message EgmFeedBack  // обратная связь, т.е. фактическая измеренная позиция
+<span class="ln">106</span>{
+<span class="ln">107</span>    optional EgmJoints  joints = 1;
+<span class="ln">108</span>    optional EgmPose    cartesian = 2;
+<span class="ln">109</span>    optional EgmJoints  externalJoints = 3;
+<span class="ln">110</span>    optional EgmClock   time = 4;
+<span class="ln">111</span>}</code></pre>
+
+<p>Структуры идентичны. Разница — только в том, <strong>в каком сообщении</strong> они лежат:</p>
+
+<table>
+<tr><th>Где</th><th>Что означает</th><th>Кто заполнил</th></tr>
+<tr><td><code>EgmRobot.planned</code></td><td>опорная поза, к которой контроллер ведёт робота</td><td>контроллер</td></tr>
+<tr><td><code>EgmRobot.feedBack</code></td><td>фактически измеренная поза</td><td>контроллер (по датчикам)</td></tr>
+<tr><td><code>EgmSensor.planned</code></td><td>наша команда «куда двигаться»</td><td>твоя программа</td></tr>
+</table>
+
+<div class="box analogy">
+<span class="t">Аналогия: навигатор и GPS</span>
+<p><code>planned</code> — это маршрут, который навигатор считает нужным. <code>feedBack</code> — это твоя реальная точка по GPS. Если они совпадают — ты едешь по маршруту. Если GPS отстаёт — ты опаздываешь, хотя навигатор уже перестроил маршрут.</p>
+<p>Разница между ними — <strong>ошибка слежения</strong>. Именно она показывает, успевает ли робот за командой.</p>
+</div>
+
+<h3>Почему у них один и тот же тип</h3>
+
+<p><code>EgmPlanned</code> — это не «сообщение робота», а универсальный <strong>контейнер позы</strong>: суставы, декартова поза, внешние оси, время. Сам контейнер не знает, кто его заполнил. Роль задаёт сообщение-владелец. Поэтому <code>protoc</code> генерирует один класс <code>EgmPlanned</code>, а не два разных.</p>
+
+<div class="box ok">
+<span class="t">Ответ на вопрос «что доказывает достижение цели»</span>
+<p>Только <code>feedBack</code>. <code>planned</code> доказывает лишь намерение: «контроллер хотел, чтобы робот был здесь». Реальное положение — в <code>feedBack</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="mtype">7. Тип сообщения <code>mtype</code></h2>
+
+<pre><code><span class="ln">17</span>enum MessageType {
+<span class="ln">18</span>    MSGTYPE_UNDEFINED = 0;
+<span class="ln">19</span>    MSGTYPE_COMMAND = 1;        // для будущего использования
+<span class="ln">20</span>    MSGTYPE_DATA = 2;           // отправляется робот-контроллером
+<span class="ln">21</span>    MSGTYPE_CORRECTION = 3;     // отправляется датчиком для позиционного руководства
+<span class="ln">22</span>    MSGTYPE_PATH_CORRECTION = 4;// отправляется датчиком для коррекции траектории
+<span class="ln">23</span>}</code></pre>
+
+<div class="box analogy">
+<span class="t">Аналогия: тип документа в бухгалтерии</span>
+<p>Ты приносишь бумагу. Бухгалтер смотрит не только на цифры, но и на шапку: «Счёт» это или «Акт». Одинаковые цифры в разных типах документа означают разное. <code>mtype</code> — это шапка: она говорит, <strong>как трактовать содержимое</strong>.</p>
+</div>
+
+<p>Правила простые:</p>
+<ul>
+<li>контроллер отправляет <code>MSGTYPE_DATA</code> (2) — это его данные;</li>
+<li>твоя программа при позиционном руководстве отправляет <code>MSGTYPE_CORRECTION</code> (3);</li>
+<li><code>MSGTYPE_UNDEFINED</code> (0) — «тип не указан», так отправлять нельзя.</li>
+</ul>
+
+<p>Подтверждение в коде — строка 43:</p>
+
+<pre><code><span class="ln">43</span>pHeader-&gt;set_mtype(EgmHeader_MessageType_MSGTYPE_CORRECTION);</code></pre>
+
+<div class="box err">
+<span class="t">Ошибка, которую легко допустить</span>
+<p>Ответить «0, потому что по умолчанию 0» — неверно. Значение по умолчанию существует для того, чтобы поле можно было <em>не заполнять</em>, но тогда контроллер не поймёт роль сообщения. Сессия завершится ошибкой: в журнале будет <code>mciState = MCI_ERROR</code>, а робот не двинется.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="seqno">8. Номера и время: <code>seqno</code>, <code>tm</code></h2>
+
+<pre><code><span class="ln">12</span>message EgmHeader
+<span class="ln">13</span>{
+<span class="ln">14</span>    optional uint32 seqno = 1; // порядковый номер (чтобы находить потерянные сообщения)
+<span class="ln">15</span>    optional uint32 tm = 2;    // метка времени отправки контроллером в мс
+<span class="ln">25</span>    optional MessageType mtype = 3 [default = MSGTYPE_UNDEFINED];
+<span class="ln">26</span>}</code></pre>
+
+<p>В коде ответа заполняются <strong>свои</strong> значения, а не копия полей контроллера:</p>
+
+<pre><code><span class="ln">44</span>pHeader-&gt;set_seqno(sequenceNumber++); // увеличивается для каждого сообщения, отправленного сервером
+<span class="ln">45</span>pHeader-&gt;set_tm(GetTickCount());      // временная метка, например для мониторинга задержек</code></pre>
+
+<div class="box analogy">
+<span class="t">Аналогия: номера страниц в факсе</span>
+<p>Ты отправляешь документ по факсу и нумеруешь страницы: 1, 2, 3. Получатель видит: пришли 1 и 3 — значит, вторая потерялась. Если бы ты копировал номера с чужого документа, эта проверка стала бы невозможной.</p>
+</div>
+
+<p>Практическая ценность:</p>
+<ul>
+<li><code>seqno</code> — если номера идут 10, 11, 14, значит два пакета потерялись;</li>
+<li><code>tm</code> — разница меток показывает интервал. В нашем эксперименте интервал был ровно <strong>4 мс</strong>, то есть 250 пакетов в секунду;</li>
+<li>сравнивая своё время отправки и время прихода следующего пакета, можно оценить задержку.</li>
+</ul>
+
+<p>Копировать <code>seqno</code> контроллера в ответ — плохая идея: тогда невозможно отличить «я отправил 5 сообщений» от «я отправил одно и робот прислал пять».</p>
+
+<!-- ============================================================ -->
+<h2 id="states">9. Приборная панель: состояния робота</h2>
+
+<p>В <code>EgmRobot</code> есть четыре диагностических поля. Они не двигают робота, но без них невозможно понять, почему он не двигается.</p>
+
+<table>
+<tr><th>Поле</th><th>Значения</th><th>Что означает</th><th>Аналогия</th></tr>
+<tr><td><code>motorState</code></td><td><code>MOTORS_ON</code> (1), <code>MOTORS_OFF</code> (2)</td><td>включены ли моторы</td><td>ключ зажигания</td></tr>
+<tr><td><code>mciState</code></td><td><code>MCI_STOPPED</code> (2), <code>MCI_RUNNING</code> (3), <code>MCI_ERROR</code> (1)</td><td>состояние EGM-сессии</td><td>горит ли лампочка «связь»</td></tr>
+<tr><td><code>mciConvergenceMet</code></td><td><code>true</code> / <code>false</code></td><td>робот вошёл в допуск, заданный в RAPID</td><td>«доехал ли до точки»</td></tr>
+<tr><td><code>rapidExecState</code></td><td><code>RAPID_RUNNING</code> (2), <code>RAPID_STOPPED</code> (1)</td><td>выполняется ли RAPID-программа</td><td>работает ли двигатель</td></tr>
+</table>
+
+<h3>Что такое <code>mciConvergenceMet</code> на самом деле</h3>
+
+<p>Это флаг «робот находится в пределах допуска от команды». Допуск задаётся не в C++, а в RAPID-программе. В нашей ячейке (<code>ModuleEGM.mod</code>) написано:</p>
+
+<pre><code>egm_condition := [-0.1, 0.1]</code></pre>
+
+<p>То есть «попадание» — это отклонение не больше 0.1° по каждому суставу. Пока робот едет — <code>false</code>. Доехал — <code>true</code>.</p>
+
+<div class="box ok">
+<span class="t">Почему это второе по важности поле после <code>feedBack</code></span>
+<p><code>feedBack</code> даёт числа, а <code>mciConvergenceMet</code> даёт готовый ответ «да/нет» по критерию, который задал преподаватель в RAPID. Для отчёта это очень удобно: не нужно самому считать допуск.</p>
+</div>
+
+<h3>Зачем писать состояния в журнал</h3>
+
+<p>Потому что без них разные исходы выглядят одинаково: «пакеты шли, а робот не двигался».</p>
+
+<table>
+<tr><th>Что видно в журнале</th><th>Диагноз</th></tr>
+<tr><td><code>mciState = MCI_STOPPED</code>, <code>rapidExecState = RAPID_STOPPED</code></td><td>RAPID-программа не запущена — команды уходят в никуда</td></tr>
+<tr><td><code>motorState = MOTORS_OFF</code></td><td>программа идёт, но моторы выключены</td></tr>
+<tr><td><code>mciConvergenceMet = 0</code>, <code>feedBack</code> отстаёт от <code>planned</code></td><td>робот едет, но не успевает за командой</td></tr>
+<tr><td><code>mciState = MCI_ERROR</code></td><td>сессия порвана: таймаут, неверный адрес или неверный <code>mtype</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="flow">10. Полный цикл обмена</h2>
+
+<p>Теперь соберём всё вместе. Один такт диалога (каждые 4 мс):</p>
+
+<pre><code>    RAPID-программа на контроллере
+              │
+              │ 1. контроллер собирает EgmRobot
+              │    header(seqno, tm, mtype=DATA)
+              │    feedBack.joints = измеренные углы
+              │    planned.joints  = опорные углы
+              │    motorState / mciState / ...
+              ▼
+        UDP-пакет на 127.0.0.1:6510
+              │
+              │ 2. udpSocket.read(readBuffer)
+              ▼
+    твоя программа (C++)
+              │
+              │ 3. writeRobot.writeOut(...)      → поток журнала
+              │ 4. CreateSensorMessage(...)      → строим команду
+              │    planned.joints = [0,0,0,0,90-deg,-90]
+              │    header.mtype = CORRECTION, seqno++, tm
+              │
+              │ 5. SerializeToString(&amp;writeBuffer)
+              │ 6. udpSocket.write(writeBuffer)
+              ▼
+        UDP-пакет обратно контроллеру
+              │
+              │ 7. контроллер применяет команду
+              ▼
+    робот движется → на следующем такте в feedBack уже новые углы</code></pre>
+
+<div class="box note">
+<span class="t">Что здесь важно понять</span>
+<p>Программа <strong>не управляет</strong> роботом напрямую. Она участвует в замкнутом цикле: получила состояние → отправила команду → получила новое состояние. Если цикл разорвать (программа упала, сеть пропала), контроллер остановит движение сам.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="code">11. Как это выглядит в коде</h2>
+
+<p>Файл <code>src/main_one_joint_move.cpp</code>, 143 строки. Разберём по блокам.</p>
+
+<h3>Блок 1. Глобальные настройки (строки 13–15)</h3>
+
+<pre><code><span class="ln">13</span>static int portNumber = 6510;
+<span class="ln">14</span>static unsigned int sequenceNumber = 0;
+<span class="ln">15</span>static double degrees = 0;</code></pre>
+
+<table>
+<tr><th>Переменная</th><th>Смысл</th></tr>
+<tr><td><code>portNumber</code></td><td>локальный UDP-порт. Совпадает с <code>RemotePortNumber 6510</code> в <code>SIO.cfg</code> ячейки</td></tr>
+<tr><td><code>sequenceNumber</code></td><td>счётчик <code>seqno</code> для наших сообщений</td></tr>
+<tr><td><code>degrees</code></td><td>«шаг» траектории, растёт на 0.1 за пакет</td></tr>
+</table>
+
+<h3>Блок 2. Формирование команды (строки 17–54)</h3>
+
+<pre><code><span class="ln">17</span>bool CreateSensorMessage(EgmSensor* pSensorMessage)
+<span class="ln">19</span>{
+<span class="ln">20</span>    if (degrees &lt;= 80)
+<span class="ln">21</span>    {
+<span class="ln">23</span>        EgmJoints* pJoints = new EgmJoints();
+<span class="ln">25</span>        degrees += 0.1;
+<span class="ln">26</span>        pJoints-&gt;add_joints(0);
+<span class="ln">27</span>        pJoints-&gt;add_joints(0);
+<span class="ln">28</span>        pJoints-&gt;add_joints(0);
+<span class="ln">29</span>        pJoints-&gt;add_joints(0);
+<span class="ln">30</span>        pJoints-&gt;add_joints(90-degrees);   // ← J5
+<span class="ln">31</span>        pJoints-&gt;add_joints(-90);          // ← J6
+<span class="ln">34</span>        pPlanned-&gt;set_allocated_joints(pJoints);
+<span class="ln">35</span>        pSensorMessage-&gt;set_allocated_planned(pPlanned);
+<span class="ln">36</span>    }
+<span class="ln">37</span>    else
+<span class="ln">38</span>    {
+<span class="ln">39</span>        return false;   // траектория закончена
+<span class="ln">40</span>    }</code></pre>
+
+<p>Что здесь происходит по шагам:</p>
+
+<ol>
+<li>Создаётся пустой список углов <code>EgmJoints</code>.</li>
+<li><code>degrees</code> увеличивается на 0.1 — то есть на 0.1° за пакет.</li>
+<li>Добавляются шесть значений. Первые четыре — нули, J5 = <code>90 - degrees</code>, J6 = <code>-90</code>.</li>
+<li>Список вкладывается в <code>EgmPlanned</code>, а тот — в <code>EgmSensor</code>.</li>
+</ol>
+
+<p>Как меняется J5:</p>
+
+<table>
+<tr><th>Пакет</th><th><code>degrees</code></th><th>J5 = <code>90 - degrees</code></th></tr>
+<tr><td>1</td><td>0.1</td><td>89.9°</td></tr>
+<tr><td>100</td><td>10.0</td><td>80.0°</td></tr>
+<tr><td>400</td><td>40.0</td><td>50.0°</td></tr>
+<tr><td>801</td><td>80.1</td><td>9.9°</td></tr>
+</table>
+
+<p>Итог: J5 поворачивается примерно от 90° до 10°, то есть на 80°. При интервале 4 мс это занимает около 3.2 с — что совпало с экспериментом (802 пакета).</p>
+
+<div class="box warn">
+<span class="t">Важно: это НЕ движение по Z и НЕ движение J6</span>
+<p>Меняется только J5. Остальные суставы зафиксированы. J6 задан константой <code>-90</code> и не меняется. В старых конспектах встречалось утверждение «пример двигает J6 и Z» — оно неверно.</p>
+</div>
+
+<h3>Блок 3. Заголовок (строки 41–49)</h3>
+
+<pre><code><span class="ln">42</span>EgmHeader* pHeader = new EgmHeader();
+<span class="ln">43</span>pHeader-&gt;set_mtype(EgmHeader_MessageType_MSGTYPE_CORRECTION);
+<span class="ln">44</span>pHeader-&gt;set_seqno(sequenceNumber++);
+<span class="ln">45</span>pHeader-&gt;set_tm(GetTickCount());
+<span class="ln">49</span>pSensorMessage-&gt;set_allocated_header(pHeader);</code></pre>
+
+<p>Здесь ровно то, что мы разобрали в разделах 7 и 8: тип сообщения — коррекция, свой номер, своё время.</p>
+
+<h3>Блок 4. Главный цикл (строки 99–134)</h3>
+
+<pre><code><span class="ln">99</span>while(true)
+<span class="ln">100</span>{
+<span class="ln">102</span>    bytesReceived = udpSocket.read(readBuffer);
+<span class="ln">103</span>    if (bytesReceived == -1)
+<span class="ln">104</span>    {
+<span class="ln">105</span>        std::cout &lt;&lt; udpSocket.status() &lt;&lt; std::endl;
+<span class="ln">106</span>        continue;              // ошибка приёма — ждём следующий пакет
+<span class="ln">107</span>    }
+<span class="ln">108</span>    receivedData = std::make_tuple(readBuffer, bytesReceived);
+<span class="ln">109</span>    writeRobot.writeOut(receivedData);   // отдать в поток журнала
+<span class="ln">111</span>    //pRobotMessage-&gt;ParseFromArray(readBuffer, bytesReceived);  ← ЗАКОММЕНТИРОВАНО
+<span class="ln">116</span>    running = CreateSensorMessage(pSensorMessage);
+<span class="ln">117</span>    if (running == false)
+<span class="ln">118</span>    {
+<span class="ln">119</span>        std::cout &lt;&lt; "EGM task finished!" &lt;&lt; std::endl;
+<span class="ln">120</span>        break;                 // траектория пройдена — выходим
+<span class="ln">121</span>    }
+<span class="ln">125</span>    pSensorMessage-&gt;SerializeToString(&amp;writeBuffer);
+<span class="ln">126</span>    bytesSent = udpSocket.write(writeBuffer);
+<span class="ln">127</span>    if (bytesSent == -1)
+<span class="ln">128</span>    {
+<span class="ln">129</span>        std::cout &lt;&lt; udpSocket.status() &lt;&lt; std::endl;
+<span class="ln">130</span>        break;
+<span class="ln">131</span>    }
+<span class="ln">134</span>}</code></pre>
+
+<p>Порядок действий в одном такте:</p>
+<ol>
+<li>принять пакет (блокирующее ожидание);</li>
+<li>отдать копию указателя в журнал;</li>
+<li>построить команду; если траектория кончилась — выйти;</li>
+<li>сериализовать команду в строку байтов;</li>
+<li>отправить по UDP.</li>
+</ol>
+
+<div class="box note">
+<span class="t">Обрати внимание на строку 116</span>
+<p>Команда строится <strong>не из принятых данных</strong>, а из внутреннего счётчика <code>degrees</code>. Обратная связь на команду не влияет. Это разомкнутый цикл: программа не смотрит, где робот на самом деле.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="gap">12. Почему сейчас нельзя доказать, что робот доехал</h2>
+
+<p>Две причины, обе видны в коде.</p>
+
+<h3>Причина 1: входящее сообщение не разбирается</h3>
+
+<pre><code><span class="ln">111</span>//pRobotMessage-&gt;ParseFromArray(readBuffer, bytesReceived); // десериализация</code></pre>
+
+<p>Строка закомментирована. Значит, <code>pRobotMessage</code> остаётся пустым объектом. Ни <code>feedBack</code>, ни <code>mciConvergenceMet</code>, ни <code>motorState</code> не читаются.</p>
+
+<h3>Причина 2: журнал пишет только два поля</h3>
+
+<p>В <code>include/logging_data.h</code> поток журнала делает разбор самостоятельно, но записывает только:</p>
+
+<pre><code>_file &lt;&lt; _robotMessage.header().seqno() &lt;&lt; "\t"
+      &lt;&lt; _robotMessage.header().tm() &lt;&lt; std::endl;</code></pre>
+
+<p>То есть в журнале есть номер пакета и время, но нет ни одного числа о положении робота.</p>
+
+<div class="box warn">
+<span class="t">Что из этого следует для отчёта</span>
+<p>По журналу <code>C:\egm\bin\egm_robot_02.txt</code> можно утверждать: «обмен шёл, 802 пакета, интервал 4 мс, сессия завершилась штатно». Нельзя утверждать: «J5 прошёл 80°» и «робот остановился в целевой позе». Это разные уровни доказательства, и в отчёте их нельзя смешивать.</p>
+</div>
+
+<h3>Что нужно добавить, чтобы доказательство появилось</h3>
+
+<p>Минимально — три вещи:</p>
+<ol>
+<li>раскомментировать разбор входящего сообщения;</li>
+<li>писать в журнал <code>feedBack.joints</code> (измеренные углы) рядом с командой;</li>
+<li>писать <code>mciConvergenceMet</code> — готовый флаг «вошёл в допуск».</li>
+</ol>
+
+<p>Тогда строка журнала станет доказательством:</p>
+
+<pre><code>seqno   tm        J5_команда   J5_измерено   convergenceMet
+800     3812709   10.1         10.09         1</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="others">13. Сторонние примеры для сравнения</h2>
+
+<p>EGM — не уникальная конструкция. Те же идеи встречаются везде.</p>
+
+<h3>Пример 1. HTTP: запрос и ответ</h3>
+
+<div class="two">
+<div class="card">
+<h4>HTTP</h4>
+<pre><code>GET /robot/state HTTP/1.1
+Host: 127.0.0.1
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"joints":[0,0,20,0,30,0]}</code></pre>
+</div>
+<div class="card">
+<h4>EGM</h4>
+<pre><code>EgmRobot  →  header.mtype = DATA
+             feedBack.joints = [0,0,20,0,30,0]
+
+EgmSensor ←  header.mtype = CORRECTION
+             planned.joints = [...]</code></pre>
+</div>
+</div>
+
+<p><strong>Общее:</strong> есть запрос и ответ, есть тип содержимого. <strong>Различие:</strong> HTTP-клиент инициирует обмен, а в EGM инициатор — контроллер, и обмен идёт непрерывно с фиксированным периодом.</p>
+
+<h3>Пример 2. Онлайн-игра: состояние мира</h3>
+
+<p>В сетевой игре сервер 30–60 раз в секунду рассылает клиентам состояние мира, а клиенты отправляют серверу свои действия. Это ровно та же схема:</p>
+
+<table>
+<tr><th>Игра</th><th>EGM</th></tr>
+<tr><td>сервер → клиент: позиции игроков</td><td>контроллер → ПК: <code>EgmRobot.feedBack</code></td></tr>
+<tr><td>клиент → сервер: нажатые клавиши</td><td>ПК → контроллер: <code>EgmSensor.planned</code></td></tr>
+<tr><td>тик сервера 33 мс</td><td>период EGM 4 мс</td></tr>
+<tr><td>лаг-компенсация: сервер предсказывает</td><td><code>planned</code> против <code>feedBack</code></td></tr>
+</table>
+
+<p>И там, и здесь «состояние» и «команда» — разные сообщения с разными ролями. Путать их так же опасно.</p>
+
+<h3>Пример 3. Протокол UCI для шахматных движков</h3>
+
+<pre><code>gui → engine:  position startpos moves e2e4 e7e5
+engine → gui:  info depth 12 score cp 35
+engine → gui:  bestmove g1f3</code></pre>
+
+<p>Тут тоже: одна сторона присылает состояние задачи, другая отвечает решением. Формат текстовый, но принцип тот же — <strong>роль сообщения определяется его типом</strong>, а не содержимым.</p>
+
+<h3>Пример 4. Датчик и контроллер в автоматике (Modbus)</h3>
+
+<p>В промышленной автоматике ведущий (master) опрашивает ведомого (slave): «дай значение регистра 40001». Ведомый отвечает значением. EGM устроен наоборот: ведущий — контроллер робота, а «ведомый» — твоя программа, которая обязана отвечать. Молчание ведомого = остановка.</p>
+
+<div class="box analogy">
+<span class="t">Сводная аналогия на всё сразу</span>
+<p><strong>EGM — это танец в паре.</strong> Робот ведёт: каждые 4 мс делает шаг и сообщает, где он. Партнёр обязан отвечать своим шагом, иначе танец прекращается. <code>feedBack</code> — где партнёр на самом деле, <code>planned</code> — куда его ведут, <code>mtype</code> — какой это шаг, <code>seqno</code> — счёт шагов.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="quiz">14. Самопроверка</h2>
+
+<p>Ответь сначала себе, потом раскрой блок.</p>
+
+<details>
+<summary>1. Какое сообщение отправляет контроллер и в каком поле лежит измеренная поза?</summary>
+<p>Контроллер отправляет <code>EgmRobot</code>. Измеренная поза — в <code>EgmRobot.feedBack</code>, внутри него <code>joints</code> (углы в градусах) или <code>cartesian</code> (поза в мм).</p>
+<p>Почему нельзя ответить «поза в <code>EgmSensor</code>»: в <code>EgmSensor</code> всего три поля — <code>header</code>, <code>planned</code>, <code>speedRef</code>. Поля <code>feedBack</code> там нет физически (<code>egm.proto:174–179</code>).</p>
+</details>
+
+<details>
+<summary>2. Чем <code>planned</code> отличается от <code>feedBack</code> и что доказывает достижение цели?</summary>
+<p><code>planned</code> — куда надо (опорная поза), <code>feedBack</code> — где робот есть (измерение). Достижение цели доказывает <code>feedBack</code> (плюс <code>mciConvergenceMet</code> как готовый флаг допуска).</p>
+</details>
+
+<details>
+<summary>3. Почему структура <code>EgmPlanned</code> используется и в <code>EgmRobot</code>, и в <code>EgmSensor</code>?</summary>
+<p>Потому что это универсальный контейнер позы, а не сообщение конкретной стороны. Роль задаёт сообщение-владелец: в <code>EgmRobot</code> это опорная поза контроллера, в <code>EgmSensor</code> — наша команда.</p>
+</details>
+
+<details>
+<summary>4. Какое значение <code>mtype</code> должна ставить наша программа и почему не 0?</summary>
+<p><code>MSGTYPE_CORRECTION</code> (3). Ноль — это <code>MSGTYPE_UNDEFINED</code>, «тип не указан»; контроллер не поймёт роль сообщения и завершит сессию ошибкой. Подтверждение: <code>main_one_joint_move.cpp:43</code>.</p>
+</details>
+
+<details>
+<summary>5. В каких единицах задаются суставы, декартова позиция и углы Эйлера?</summary>
+<p>Суставы — градусы. Декартова позиция — миллиметры. Углы Эйлера — градусы. Плюс важное: поза задаётся относительно кадра коррекции из <code>EGMActPose</code>.</p>
+</details>
+
+<details>
+<summary>6. Какой сустав двигает текущий пример и в каком диапазоне?</summary>
+<p>J5, от ≈90° до ≈10° (формула <code>90 - degrees</code>, <code>degrees</code> растёт от 0.1 до 80.1). Остальные зафиксированы, J6 = −90°. Движения по Z здесь нет.</p>
+</details>
+
+<details>
+<summary>7. Почему программа не может доказать, что робот доехал?</summary>
+<p>Две причины: строка 111 (<code>ParseFromArray</code>) закомментирована, а журнал пишет только <code>header.seqno</code> и <code>header.tm</code>. Ни <code>feedBack</code>, ни <code>mciConvergenceMet</code> не читаются и не сохраняются.</p>
+</details>
+
+<details>
+<summary>8. Зачем нужны номера полей <code>= 1</code>, <code>= 2</code> в <code>.proto</code>?</summary>
+<p>Это теги двоичного формата: по ним программа понимает, какое поле пришло. Менять номера нельзя — сломается совместимость. Имена менять можно, они в байтах не передаются.</p>
+</details>
+
+<!-- ============================================================ -->
+<h2 id="glossary">15. Словарь терминов</h2>
+
+<table>
+<tr><th>Термин</th><th>Значение</th></tr>
+<tr><td><strong>EGM</strong></td><td>Externally Guided Motion — режим ABB, в котором внешняя программа ведёт робота, присылая команды каждые несколько миллисекунд</td></tr>
+<tr><td><strong>Protobuf</strong></td><td>формат двоичной сериализации от Google; схема описывается в <code>.proto</code></td></tr>
+<tr><td><strong><code>protoc</code></strong></td><td>компилятор схем: превращает <code>.proto</code> в код C++</td></tr>
+<tr><td><strong>Сериализация</strong></td><td>превращение объекта в байты (<code>SerializeToString</code>)</td></tr>
+<tr><td><strong>Десериализация</strong></td><td>обратное превращение байтов в объект (<code>ParseFromArray</code>)</td></tr>
+<tr><td><strong>UDP</strong></td><td>протокол передачи без установки соединения; быстро, но без гарантии доставки</td></tr>
+<tr><td><strong>RAPID</strong></td><td>язык программирования контроллеров ABB</td></tr>
+<tr><td><strong>MCI</strong></td><td>Motion Control Interface — подсистема, через которую работает EGM; её состояние в <code>mciState</code></td></tr>
+<tr><td><strong>Кадр коррекции</strong></td><td>система координат, относительно которой задаётся поза в <code>EGMActPose</code></td></tr>
+<tr><td><strong>Сходимость</strong></td><td>попадание робота в заданный допуск; флаг <code>mciConvergenceMet</code></td></tr>
+</table>
+
+<h2>Что дальше</h2>
+
+<p>Разбор охватывает <code>egm.proto</code> и ту часть <code>main_one_joint_move.cpp</code>, которая с ним работает. Следующие шаги по плану:</p>
+<ol>
+<li>разобрать <code>udp_server.h</code> и <code>udp_server.cpp</code> — как именно принимается и отправляется пакет;</li>
+<li>разобрать <code>logging_data.h</code> — почему журнал работает в отдельном потоке и где там риск потери данных;</li>
+<li>после этого — самостоятельно добавить чтение <code>feedBack</code> в журнал;</li>
+<li>и только затем — pose-режим для движения по Z.</li>
+</ol>
+
+<p class="small">Документ опирается на <code>egm.proto</code> (186 строк), <code>src/main_one_joint_move.cpp</code> (143 строки), <code>include/udp_server.h</code> (29 строк), <code>ModuleEGM.mod</code> и <code>SIO.cfg</code> из станции <code>SolutionEGMCourse32</code>. Номера строк указаны по фактическим файлам проекта.</p>
+
+</main>
+</body>
+</html>

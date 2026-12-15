@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/one_joint_move_feedback.dir/examples/main_one_joint_move_feedback.cpp.o CMakeFiles/one_joint_move_feedback.dir/src/udp_server.cpp.o CMakeFiles/one_joint_move_feedback.dir/egm.pb.cc.o -o "/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/bin/one_joint_move_feedback"  /usr/lib/x86_64-linux-gnu/libprotobuf.so 

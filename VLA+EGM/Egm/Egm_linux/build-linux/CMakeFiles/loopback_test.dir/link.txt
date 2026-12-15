@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/loopback_test.dir/examples/loopback_test.cpp.o CMakeFiles/loopback_test.dir/egm.pb.cc.o -o "/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm/bin/loopback_test"  /usr/lib/x86_64-linux-gnu/libprotobuf.so 

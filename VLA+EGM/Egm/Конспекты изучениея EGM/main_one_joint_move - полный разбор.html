@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>main_one_joint_move.cpp — полный разбор</title>
+<style>
+  :root{
+    --bg:#fbfbfa; --fg:#1f2328; --muted:#5b6470; --line:#d8dde3;
+    --code-bg:#f4f6f8; --accent:#0b6bcb; --warn:#b45309; --ok:#0f7b46; --err:#c2410c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 20px 80px;background:var(--bg);color:var(--fg);
+    font:16px/1.65 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  main{max-width:940px;margin:0 auto}
+  h1{font-size:32px;line-height:1.25;margin:0 0 8px}
+  h2{font-size:24px;margin:48px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+  h3{font-size:19px;margin:28px 0 8px}
+  h4{font-size:15px;margin:20px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0 10px 22px;padding:0}
+  li{margin:6px 0}
+  code{font-family:"Cascadia Mono",Consolas,"Courier New",monospace;font-size:.92em;
+    background:#eef1f4;padding:1px 5px;border-radius:4px;white-space:nowrap}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-left:4px solid var(--accent);
+    border-radius:6px;padding:14px 16px;overflow-x:auto;margin:14px 0}
+  pre code{background:none;padding:0;white-space:pre;font-size:13.5px;line-height:1.55}
+  .ln{color:#9aa4b0;user-select:none;display:inline-block;min-width:2.6em;text-align:right;margin-right:12px}
+  table{border-collapse:collapse;width:100%;margin:16px 0;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#eef1f4;font-weight:600}
+  .lead{font-size:18px;color:var(--muted);margin:0 0 24px}
+  .box{border-radius:8px;padding:14px 16px;margin:18px 0;border:1px solid var(--line);background:#fff}
+  .box .t{font-weight:700;display:block;margin-bottom:6px}
+  .analogy{border-left:4px solid #8b3dff;background:#faf7ff}
+  .warn{border-left:4px solid var(--warn);background:#fffbeb}
+  .ok{border-left:4px solid var(--ok);background:#f3fbf6}
+  .note{border-left:4px solid var(--accent);background:#f4f8fe}
+  .err{border-left:4px solid var(--err);background:#fff7ed}
+  details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:10px 0;background:#fff}
+  summary{cursor:pointer;font-weight:600;color:var(--accent)}
+  details[open] summary{margin-bottom:8px}
+  .toc{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin:24px 0}
+  .toc ol{margin:6px 0 0 20px}
+  .toc a{color:var(--accent);text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  .small{font-size:14px;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:720px){.two{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:#fff}
+  .card h4{margin-top:0}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+    border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;margin-right:8px}
+  .step{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0;background:#fff}
+  .step .h{font-weight:700;margin-bottom:8px}
+  .bad{color:var(--err);font-weight:600}
+  .good{color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+
+<h1><code>main_one_joint_move.cpp</code> — полный разбор</h1>
+<p class="lead">143 строки, разобранные целиком: что делает каждый блок, зачем он нужен, что сломается при изменении. В конце — шаблон для собственного кода управления и упражнения.</p>
+
+<div class="toc">
+<strong>Содержание</strong>
+<ol>
+  <li><a href="#whole">Что программа делает целиком</a></li>
+  <li><a href="#map">Карта файла</a></li>
+  <li><a href="#lines">Построчный разбор</a></li>
+  <li><a href="#tact">Один такт цикла по шагам</a></li>
+  <li><a href="#cpp">Минимум C++, без которого файл не читается</a></li>
+  <li><a href="#risks">Дефекты и риски, которые есть в коде</a></li>
+  <li><a href="#template">Шаблон для твоего варианта</a></li>
+  <li><a href="#pose">Почему для Z нельзя просто поменять число</a></li>
+  <li><a href="#tasks">Упражнения</a></li>
+  <li><a href="#quiz">Самопроверка</a></li>
+  <li><a href="#glossary">Словарь</a></li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="whole">1. Что программа делает целиком</h2>
+
+<p>Если убрать все детали, программа делает пять вещей:</p>
+
+<ol>
+<li>Открывает UDP-сокет на порту <strong>6510</strong> и ждёт пакет от контроллера.</li>
+<li>Каждый принятый пакет отдаёт в отдельный поток журнала.</li>
+<li>Строит ответное сообщение <code>EgmSensor</code>, в котором задаёт углы суставов.</li>
+<li>Сериализует ответ в байты и отправляет обратно — тому, кто прислал пакет.</li>
+<li>Когда «шагов» траектории набралось больше 80, выходит из цикла и печатает <code>EGM task finished!</code>.</li>
+</ol>
+
+<div class="box analogy">
+<span class="t">Аналогия: автоответчик</span>
+<p>Представь автоответчик, который на каждый входящий звонок отвечает заготовленной фразой, но каждый раз чуть изменённой: «я на шаге 1», «я на шаге 2», … «я на шаге 800», и после 800-го шага замолкает. Робот звонит 250 раз в секунду, автоответчик отвечает. Разговор закончился — автоответчик выключился.</p>
+</div>
+
+<h3>Что программа НЕ делает</h3>
+<ul>
+<li><strong>Не читает</strong> состояние робота: строка 111 закомментирована.</li>
+<li><strong>Не управляет</strong> роботом по обратной связи: команда строится из внутреннего счётчика.</li>
+<li><strong>Не двигает</strong> инструмент по Z: это суставной режим, меняется только J5.</li>
+<li><strong>Не проверяет</strong>, что отправка и сериализация прошли успешно.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="map">2. Карта файла</h2>
+
+<p>Прежде чем читать код построчно, полезно увидеть его как карту. В файле пять смысловых зон:</p>
+
+<table>
+<tr><th>Строки</th><th>Блок</th><th>Роль</th></tr>
+<tr><td>1–11</td><td>Подключения и <code>using</code></td><td>что программе нужно снаружи</td></tr>
+<tr><td>13–15</td><td>Глобальные переменные</td><td>порт, счётчик пакетов, шаг траектории</td></tr>
+<tr><td>17–54</td><td><code>CreateSensorMessage()</code></td><td>сборка команды для робота</td></tr>
+<tr><td>56–97</td><td>Начало <code>main()</code></td><td>буферы, сокет, объекты, журнал</td></tr>
+<tr><td>99–134</td><td>Цикл <code>while(true)</code></td><td>приём → журнал → команда → отправка</td></tr>
+<tr><td>136–143</td><td>Завершение</td><td>освобождение памяти, ожидание Enter</td></tr>
+</table>
+
+<pre><code>main_one_joint_move.cpp
+│
+├── 13–15   portNumber = 6510, sequenceNumber, degrees
+│
+├── 17–54   bool CreateSensorMessage(EgmSensor*)
+│           ├── 20–40  заполнить planned.joints (J5 = 90 - degrees)
+│           └── 41–49  заполнить header (mtype, seqno, tm)
+│
+└── 56–143  int main()
+            ├── 61–77   мёртвый код журнала сенсора (закомментирован)
+            ├── 79–84   writeBuffer, readBuffer[1400], receivedData
+            ├── 86–87   UdpServer udpSocket(6510)
+            ├── 89–98   EgmRobot, EgmSensor, WriteRobotLogFile
+            ├── 99–134  while(true)
+            │           ├── 102–107 принять пакет
+            │           ├── 108–109 отдать в журнал
+            │           ├── 111     (закомментированный разбор)
+            │           ├── 116–121 построить команду / выйти
+            │           └── 125–131 сериализовать и отправить
+            └── 136–143 delete, getchar(), return 0</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="lines">3. Построчный разбор</h2>
+
+<h3>Блок 1. Подключения (строки 1–11)</h3>
+
+<pre><code><span class="ln">1</span>#include &lt;string&gt;
+<span class="ln">2</span>#include &lt;iostream&gt;
+<span class="ln">3</span>#include &lt;fstream&gt;
+<span class="ln">4</span>#include &lt;cstring&gt;   // функции для работы со строками и символами
+<span class="ln">5</span>#include "egm.pb.h"  // сгенерировано Google protoc.exe
+<span class="ln">6</span>#include "logging_data.h"
+<span class="ln">7</span>#include "udp_server.h"
+<span class="ln">8</span>#include &lt;chrono&gt;
+<span class="ln">9</span>#include &lt;tuple&gt;
+<span class="ln">10</span>using namespace abb::egm;
+<span class="ln">11</span>using namespace std::chrono;</code></pre>
+
+<table>
+<tr><th>Строка</th><th>Зачем</th></tr>
+<tr><td>1–3</td><td>стандартные строки и ввод-вывод</td></tr>
+<tr><td>4</td><td><code>c_str()</code> и подобное — работа с C-строками</td></tr>
+<tr><td>5</td><td><strong>главный</strong> заголовок: классы <code>EgmRobot</code>, <code>EgmSensor</code> и остальные</td></tr>
+<tr><td>6</td><td>журнал в отдельном потоке</td></tr>
+<tr><td>7</td><td>UDP-сокет</td></tr>
+<tr><td>8–9</td><td>в текущем коде почти не используются: <code>chrono</code> и <code>tuple</code> подключены, но время берётся из <code>GetTickCount()</code>, а <code>tuple</code> нужен для типа очереди журнала</td></tr>
+<tr><td>10</td><td>чтобы писать <code>EgmSensor</code>, а не <code>abb::egm::EgmSensor</code></td></tr>
+<tr><td>11</td><td>разрешает <code>milliseconds</code>, <code>seconds</code> без префикса</td></tr>
+</table>
+
+<div class="box note">
+<span class="t">Почему <code>using namespace</code> здесь допустим</span>
+<p>В больших проектах <code>using namespace</code> в заголовках — плохая практика: имена начинают конфликтовать. В одном <code>.cpp</code> файле это приемлемо и экономит много букв. Правило: <strong>в <code>.h</code> — никогда, в <code>.cpp</code> — можно</strong>.</p>
+</div>
+
+<h3>Блок 2. Глобальные переменные (строки 13–15)</h3>
+
+<pre><code><span class="ln">13</span>static int portNumber = 6510;
+<span class="ln">14</span>static unsigned int sequenceNumber = 0;
+<span class="ln">15</span>static double degrees = 0;</code></pre>
+
+<table>
+<tr><th>Переменная</th><th>Смысл</th><th>Кто использует</th></tr>
+<tr><td><code>portNumber</code></td><td>локальный UDP-порт</td><td><code>UdpServer udpSocket(portNumber)</code>, строка 87</td></tr>
+<tr><td><code>sequenceNumber</code></td><td>номер нашего сообщения, растёт на 1</td><td><code>set_seqno(sequenceNumber++)</code>, строка 44</td></tr>
+<tr><td><code>degrees</code></td><td>«пройденный путь» траектории, растёт на 0.1</td><td><code>degrees += 0.1</code>, строка 25</td></tr>
+</table>
+
+<p><code>static</code> здесь означает «видна только в этом файле». Практической разницы с обычной глобальной переменной почти нет, но так компилятор не будет искать её в других файлах.</p>
+
+<div class="box warn">
+<span class="t">Почему <code>6510</code> — не случайное число</span>
+<p>Оно должно совпадать с настройкой контроллера. В файле <code>SIO.cfg</code> нашей ячейки: <code>-Name "UCdevice" -Type "UDPUC" -RemoteAdress "127.0.0.1" -RemotePortNumber 6510</code>. Если поменять порт в C++ и не поменять в контроллере — программа будет ждать пакет, которого не будет, и «зависнет» на <code>recvfrom</code>.</p>
+</div>
+
+<h3>Блок 3. Функция сборки команды (строки 17–54)</h3>
+
+<h4>3.1. Сигнатура и смысл (строки 17–19)</h4>
+
+<pre><code><span class="ln">17</span>bool CreateSensorMessage(EgmSensor* pSensorMessage)
+<span class="ln">18</span>/*Создаёт структуру данных, которая отправляется в контроллер робота*/
+<span class="ln">19</span>{</code></pre>
+
+<p>Функция принимает <strong>указатель</strong> на уже существующий объект <code>EgmSensor</code> и заполняет его. Возвращает <code>bool</code>: <code>true</code> — «команда готова, продолжай», <code>false</code> — «траектория закончена, останавливайся».</p>
+
+<div class="box analogy">
+<span class="t">Аналогия: <code>bool</code> как ответ «есть ещё?»</span>
+<p>Функция не «отправляет» и не «решает», а отвечает на вопрос: <em>есть ли ещё команда?</em> Всё остальное — дело вызывающего кода. Это очень удобный приём: логика траектории отделена от сети.</p>
+</div>
+
+<h4>3.2. Ветка «траектория ещё идёт» (строки 20–36)</h4>
+
+<pre><code><span class="ln">20</span>    if (degrees &lt;= 80)
+<span class="ln">21</span>    {
+<span class="ln">23</span>        EgmJoints* pJoints = new EgmJoints();
+<span class="ln">25</span>        degrees += 0.1;
+<span class="ln">26</span>        pJoints-&gt;add_joints(0);          // J1
+<span class="ln">27</span>        pJoints-&gt;add_joints(0);          // J2
+<span class="ln">28</span>        pJoints-&gt;add_joints(0);          // J3
+<span class="ln">29</span>        pJoints-&gt;add_joints(0);          // J4
+<span class="ln">30</span>        pJoints-&gt;add_joints(90-degrees); // J5
+<span class="ln">31</span>        pJoints-&gt;add_joints(-90);        // J6
+<span class="ln">32</span>        // задание опорных значений поля &lt;planned&gt; структуры EgmSensor
+<span class="ln">33</span>        EgmPlanned* pPlanned = new EgmPlanned();
+<span class="ln">34</span>        pPlanned-&gt;set_allocated_joints(pJoints);
+<span class="ln">35</span>        pSensorMessage-&gt;set_allocated_planned(pPlanned);
+<span class="ln">36</span>    }</code></pre>
+
+<p>Разберём по шагам, потому что именно этот блок ты будешь переписывать.</p>
+
+<div class="step">
+<div class="h"><span class="num">1</span>Создать пустой список углов</div>
+<pre><code>EgmJoints* pJoints = new EgmJoints();</code></pre>
+<p><code>EgmJoints</code> — это обёртка над списком чисел (<code>repeated double joints</code>). Пока список пуст: ноль элементов.</p>
+</div>
+
+<div class="step">
+<div class="h"><span class="num">2</span>Сдвинуть счётчик траектории</div>
+<pre><code>degrees += 0.1;</code></pre>
+<p>Одна строка задаёт <strong>всю динамику</strong>: скорость и длительность. Считается просто:</p>
+<table>
+<tr><th>Параметр</th><th>Формула</th><th>Значение в этом коде</th></tr>
+<tr><td>шаг за пакет</td><td>0.1°</td><td>0.1°</td></tr>
+<tr><td>частота пакетов</td><td>1 / 4 мс</td><td>250 пакетов/с</td></tr>
+<tr><td>скорость сустава</td><td>0.1° × 250</td><td><strong>25 °/с</strong></td></tr>
+<tr><td>число пакетов</td><td>80 / 0.1</td><td>800</td></tr>
+<tr><td>длительность</td><td>800 × 4 мс</td><td><strong>3.2 с</strong></td></tr>
+</table>
+<p>Проверка по журналу эксперимента: 802 пакета, интервал 4 мс — сходится.</p>
+</div>
+
+<div class="step">
+<div class="h"><span class="num">3</span>Добавить шесть углов</div>
+<pre><code>pJoints-&gt;add_joints(0);          // J1
+pJoints-&gt;add_joints(0);          // J2
+pJoints-&gt;add_joints(0);          // J3
+pJoints-&gt;add_joints(0);          // J4
+pJoints-&gt;add_joints(90-degrees); // J5
+pJoints-&gt;add_joints(-90);        // J6</code></pre>
+<p>Шесть вызовов — шесть элементов списка. <strong>Порядок важен</strong>: первый <code>add_joints</code> — это J1, шестой — J6. Перепутаешь порядок — робот дёрнется не тем суставом.</p>
+<p>Обрати внимание: <code>add_joints</code> именно <em>добавляет</em>, а не заменяет. Если вызвать функцию дважды на одном объекте, список станет из 12 элементов — и это ошибка, которую контроллер не поймёт.</p>
+</div>
+
+<div class="step">
+<div class="h"><span class="num">4</span>Вложить список в <code>EgmPlanned</code>, а его — в <code>EgmSensor</code></div>
+<pre><code>EgmPlanned* pPlanned = new EgmPlanned();
+pPlanned-&gt;set_allocated_joints(pJoints);
+pSensorMessage-&gt;set_allocated_planned(pPlanned);</code></pre>
+<p>Структура сообщения трёхуровневая:</p>
+<pre><code>EgmSensor
+└── planned            (EgmPlanned)
+    └── joints         (EgmJoints)
+        └── [0, 0, 0, 0, 60.5, -90]</code></pre>
+<p><code>set_allocated_...</code> — «забери указатель и владей им». После этого <code>delete</code> делать нельзя: объект освободит владелец.</p>
+</div>
+
+<h4>3.3. Ветка «траектория закончена» (строки 37–40)</h4>
+
+<pre><code><span class="ln">37</span>    else
+<span class="ln">38</span>    {
+<span class="ln">39</span>        return false;
+<span class="ln">40</span>    }</code></pre>
+
+<p>Условие срабатывает, когда <code>degrees</code> превысило 80. Функция выходит <strong>до</strong> заполнения заголовка — то есть сообщение остаётся недособранным, и это нормально: вызывающий код по <code>false</code> просто не станет его отправлять.</p>
+
+<div class="box warn">
+<span class="t">Тонкость, которую легко пропустить</span>
+<p>Из-за порядка «сначала проверить, потом увеличить» за время работы отправляется 801 сообщение (от <code>degrees = 0.1</code> до <code>80.1</code>), а не 800. Мелочь, но если считать время по формуле «80 / 0.1 = 800», получишь расхождение в один пакет.</p>
+</div>
+
+<h4>3.4. Заголовок (строки 41–49)</h4>
+
+<pre><code><span class="ln">41</span>    // заголовок сообщения из файла egm.proto
+<span class="ln">42</span>    EgmHeader* pHeader = new EgmHeader();
+<span class="ln">43</span>    pHeader-&gt;set_mtype(EgmHeader_MessageType_MSGTYPE_CORRECTION);
+<span class="ln">44</span>    pHeader-&gt;set_seqno(sequenceNumber++);
+<span class="ln">45</span>    pHeader-&gt;set_tm(GetTickCount());
+<span class="ln">49</span>    pSensorMessage-&gt;set_allocated_header(pHeader);</code></pre>
+
+<table>
+<tr><th>Строка</th><th>Что делает</th><th>Что будет, если не сделать</th></tr>
+<tr><td>43</td><td>объявляет роль сообщения: «коррекция от датчика»</td><td>контроллер не поймёт сообщение, сессия упадёт в <code>MCI_ERROR</code></td></tr>
+<tr><td>44</td><td>номер сообщения, растёт на 1</td><td>невозможно обнаружить потери пакетов</td></tr>
+<tr><td>45</td><td>метка времени Windows, мс от старта системы</td><td>нельзя оценить задержки</td></tr>
+</table>
+
+<div class="box note">
+<span class="t">Про <code>GetTickCount()</code></span>
+<p>Это функция Windows: миллисекунды с момента запуска системы. Тип 32-битный, переполняется примерно через 49.7 суток непрерывной работы. Для сессии длиной секунды это неважно, но в отчёте не стоит называть её «точным временем» — это не системные часы, а счётчик аптайма. Кстати, именно поэтому <code>tm</code> в журнале выглядит как <code>3812709</code>, а не как дата.</p>
+</div>
+
+<h4>3.5. Возврат (строки 52–54)</h4>
+
+<pre><code><span class="ln">53</span>    return true;</code></pre>
+
+<p>Сообщение собрано: есть <code>planned.joints</code> и <code>header</code>. Можно сериализовать и отправлять.</p>
+
+<h3>Блок 4. Подготовка в <code>main()</code> (строки 56–98)</h3>
+
+<h4>4.1. Мёртвый код (строки 61–77)</h4>
+
+<pre><code><span class="ln">61</span>    std::cout &lt;&lt; "Specify the name for the Sensor log file: " &lt;&lt; std::endl;
+<span class="ln">62</span>    //std::getline(std::cin, sensorLogName);
+<span class="ln">68</span>    //std::remove(sensorLogName.c_str());
+<span class="ln">73</span>    //std::ofstream sensorLog(sensorLogName, std::ios::app);
+<span class="ln">77</span>    //sensorLog &lt;&lt; "MessageNumber" &lt;&lt;"\t"&lt;&lt;"Timestamp" &lt;&lt; std::endl;</code></pre>
+
+<p>Это остатки журнала <em>отправляемых</em> сообщений. Всё закомментировано, но строка 61 всё равно печатает приглашение — из-за неё программа при запуске спрашивает имя файла, которого не использует. Это косметический дефект, не ошибка.</p>
+
+<h4>4.2. Буферы (строки 79–84)</h4>
+
+<pre><code><span class="ln">80</span>    std::string writeBuffer;
+<span class="ln">81</span>    char readBuffer[1400];
+<span class="ln">82</span>    std::tuple&lt;char*, int&gt; receivedData;</code></pre>
+
+<table>
+<tr><th>Переменная</th><th>Роль</th></tr>
+<tr><td><code>writeBuffer</code></td><td>куда <code>SerializeToString</code> положит байты ответа</td></tr>
+<tr><td><code>readBuffer[1400]</code></td><td>куда <code>recvfrom</code> положит входящий пакет. 1400 байт — типичный безопасный размер для UDP</td></tr>
+<tr><td><code>receivedData</code></td><td>пара «указатель на буфер + число байт», которую принимает журнал</td></tr>
+</table>
+
+<div class="box err">
+<span class="t">Здесь спрятан реальный дефект</span>
+<p><code>readBuffer</code> — один на всю программу и переиспользуется каждый такт. В <code>receivedData</code> кладётся <strong>указатель</strong> на него, а не копия. Журнал работает в другом потоке: пока он не успел обработать запись, главный цикл может перезаписать буфер следующим пакетом. Тогда в журнал попадёт не то сообщение.</p>
+<p>Проявляется редко (журнал обычно успевает), но это гонка данных — то есть ошибка, а не стиль. Исправление: хранить <code>std::string</code> (копию), а не <code>char*</code>.</p>
+</div>
+
+<h4>4.3. Сокет (строки 86–87)</h4>
+
+<pre><code><span class="ln">86</span>    // создание объекта сокета
+<span class="ln">87</span>    UdpServer udpSocket(portNumber);</code></pre>
+
+<p>Конструктор <code>UdpServer</code> делает три вещи: <code>WSAStartup</code> (инициализация Winsock), <code>socket(AF_INET, SOCK_DGRAM, 0)</code> (UDP-сокет), <code>bind</code> (привязка к порту 6510). Если всё хорошо, в консоли появится:</p>
+
+<pre><code>Socket bind is successful!
+Ready to receive messages from the Robot.</code></pre>
+
+<h4>4.4. Объекты сообщений и журнал (строки 89–98)</h4>
+
+<pre><code><span class="ln">90</span>    EgmRobot *pRobotMessage = new EgmRobot();
+<span class="ln">91</span>    EgmSensor *pSensorMessage = new EgmSensor();
+<span class="ln">93</span>    int bytesReceived, bytesSent;
+<span class="ln">94</span>    bool running;
+<span class="ln">96</span>    WriteRobotLogFile  writeRobot; // поток 2</code></pre>
+
+<ul>
+<li><code>pRobotMessage</code> создан, но <strong>ни разу не заполнен</strong> — потому что строка 111 закомментирована. Это «мёртвый» объект.</li>
+<li><code>pSensorMessage</code> живёт весь цикл и переиспользуется: каждый такт в него заново кладут <code>planned</code> и <code>header</code>.</li>
+<li><code>WriteRobotLogFile writeRobot</code> — конструктор спрашивает имя файла, создаёт его и запускает поток.</li>
+</ul>
+
+<div class="box warn">
+<span class="t">Побочный эффект, который тебя уже укусил</span>
+<p>Конструктор журнала делает <code>remove(filename.c_str())</code> (строка 110 в <code>logging_data.h</code>) — <strong>молча удаляет существующий файл с таким именем</strong>, без вопроса. Плюс спрашивает имя через <code>getline(std::cin, ...)</code>, то есть программа останавливается и ждёт ввода ещё до открытия сокета.</p>
+</div>
+
+<h3>Блок 5. Главный цикл (строки 99–134)</h3>
+
+<h4>5.1. Приём (строки 102–107)</h4>
+
+<pre><code><span class="ln">102</span>        bytesReceived = udpSocket.read(readBuffer);
+<span class="ln">103</span>        if (bytesReceived == -1)
+<span class="ln">104</span>        {
+<span class="ln">105</span>            std::cout &lt;&lt; udpSocket.status() &lt;&lt; std::endl;
+<span class="ln">106</span>            continue;
+<span class="ln">107</span>        }</code></pre>
+
+<p><code>udpSocket.read()</code> внутри вызывает <code>recvfrom</code>. Это <strong>блокирующий</strong> вызов: пока пакета нет, программа стоит на этой строке и ничего не делает. Именно поэтому «запустить exe без запущенной RAPID» бессмысленно — программа просто ждёт.</p>
+
+<p><code>recvfrom</code> заодно запоминает адрес отправителя в <code>_clientAddr</code>. Это ключевая деталь: <strong>ответ уйдёт тому, кто прислал последний пакет</strong>. В C++ адрес робота нигде не задан — он «выучивается» из первого пакета.</p>
+
+<div class="box analogy">
+<span class="t">Аналогия: ответить на письмо</span>
+<p>Ты не знаешь заранее адрес отправителя — ты просто отвечаешь на конверт, который пришёл. Удобно: не нужно настраивать IP в коде. Опасно: если пакет прислал кто-то другой, ответ уйдёт ему.</p>
+</div>
+
+<h4>5.2. Журнал (строки 108–109)</h4>
+
+<pre><code><span class="ln">108</span>        receivedData = std::make_tuple(readBuffer, bytesReceived);
+<span class="ln">109</span>        writeRobot.writeOut(receivedData);</code></pre>
+
+<p><code>writeOut</code> не пишет в файл — он <strong>кладёт пару в очередь</strong> и будит поток журнала. Запись на диск делает другой поток. Смысл: не тормозить цикл диском.</p>
+
+<pre><code>главный поток                    поток журнала
+     │                                  │
+     ├── writeOut(ptr, size) ──► queue ─┤
+     │   (мгновенно)                    ├── ParseFromArray
+     │                                  ├── запись в файл
+     ▼                                  ▼</code></pre>
+
+<h4>5.3. Закомментированный разбор (строка 111)</h4>
+
+<pre><code><span class="ln">111</span>        //pRobotMessage-&gt;ParseFromArray(readBuffer, bytesReceived); // десериализация</code></pre>
+
+<p>Вот эта строка — причина, по которой программа «слепая». Если её раскомментировать, <code>pRobotMessage</code> начнёт содержать измеренные углы, состояния и флаг сходимости. Пока она закомментирована — главный цикл не знает о роботе ничего, кроме факта «пакет пришёл».</p>
+
+<h4>5.4. Сборка команды и остановка (строки 116–121)</h4>
+
+<pre><code><span class="ln">116</span>        running = CreateSensorMessage(pSensorMessage);
+<span class="ln">117</span>        if (running == false)
+<span class="ln">118</span>        {
+<span class="ln">119</span>            std::cout &lt;&lt; "EGM task finished!" &lt;&lt; std::endl;
+<span class="ln">120</span>            break;
+<span class="ln">121</span>        }</code></pre>
+
+<p>Два действия: собрать команду и проверить, не пора ли заканчивать. <code>break</code> выходит из <code>while(true)</code> — то есть из цикла, а не из программы: дальше идёт освобождение памяти и <code>getchar()</code>.</p>
+
+<div class="box note">
+<span class="t">Почему <code>break</code>, а не <code>return 0</code></span>
+<p>Если выйти через <code>return</code>, деструкторы локальных объектов тоже вызовутся (в C++ это гарантировано), но код освобождения <code>new</code>-объектов не выполнится — они утекут. В этой программе разница косметическая, но привычка правильная: <code>break</code> + явная уборка.</p>
+</div>
+
+<h4>5.5. Сериализация и отправка (строки 125–131)</h4>
+
+<pre><code><span class="ln">125</span>        pSensorMessage-&gt;SerializeToString(&amp;writeBuffer);
+<span class="ln">126</span>        bytesSent = udpSocket.write(writeBuffer);
+<span class="ln">127</span>        if (bytesSent == -1)
+<span class="ln">128</span>        {
+<span class="ln">129</span>            std::cout &lt;&lt; udpSocket.status() &lt;&lt; std::endl;
+<span class="ln">130</span>            break;
+<span class="ln">131</span>        }</code></pre>
+
+<p><code>SerializeToString</code> превращает объект в байты. Результат — <code>bool</code>, но в этом коде он <strong>не проверяется</strong>. Если сообщение собрано неправильно (например, не заполнено <code>required</code>-поле), функция вернёт <code>false</code> и <code>writeBuffer</code> останется пустой — а <code>sendto</code> с длиной 0 «успешно» отправит пустой пакет. Контроллер его проигнорирует, и ты будешь долго искать причину.</p>
+
+<h3>Блок 6. Завершение (строки 136–143)</h3>
+
+<pre><code><span class="ln">137</span>    delete pRobotMessage;
+<span class="ln">138</span>    delete pSensorMessage;
+<span class="ln">140</span>    std::getchar();
+<span class="ln">141</span>    return 0;</code></pre>
+
+<p><code>delete</code> освобождает два объекта. Вложенные (<code>planned</code>, <code>joints</code>, <code>header</code>) освободит деструктор <code>EgmSensor</code> — они были переданы через <code>set_allocated_</code>.</p>
+
+<div class="box warn">
+<span class="t">Почему файл <code>.exe</code> «занят» после завершения</span>
+<p><code>std::getchar()</code> ждёт нажатия Enter. Пока ждёт — процесс жив, а значит исполняемый файл заблокирован: пересборка падает с <code>cannot open output file ... Permission denied</code>. Это не ошибка линковщика, а запущенный процесс.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="tact">4. Один такт цикла по шагам</h2>
+
+<p>Соберём всё в таблицу. Это самое полезное для понимания: видно, что происходит за 4 мс.</p>
+
+<table>
+<tr><th>#</th><th>Строка</th><th>Действие</th><th>Время</th></tr>
+<tr><td>1</td><td>102</td><td><code>recvfrom</code> ждёт пакет от контроллера</td><td>блокирующее ожидание</td></tr>
+<tr><td>2</td><td>103–107</td><td>проверка ошибки приёма</td><td>~0</td></tr>
+<tr><td>3</td><td>108–109</td><td>пара (указатель, размер) уходит в очередь журнала</td><td>~0 (мьютекс)</td></tr>
+<tr><td>4</td><td>116</td><td><code>CreateSensorMessage</code>: <code>degrees += 0.1</code>, шесть <code>add_joints</code>, <code>header</code></td><td>микросекунды</td></tr>
+<tr><td>5</td><td>117–121</td><td>если <code>false</code> — выход из цикла</td><td>—</td></tr>
+<tr><td>6</td><td>125</td><td><code>SerializeToString</code> — объект в байты</td><td>микросекунды</td></tr>
+<tr><td>7</td><td>126</td><td><code>sendto</code> на адрес последнего отправителя</td><td>~0</td></tr>
+<tr><td>8</td><td>102</td><td>снова ждать — контроллер пришлёт следующий через 4 мс</td><td>ожидание</td></tr>
+</table>
+
+<div class="box note">
+<span class="t">Что из этого следует</span>
+<p>Программа тратит почти всё время на <strong>ожидание</strong>, а не на вычисления. Поэтому «оптимизировать» здесь нечего, зато легко всё испортить: любая задержка внутри цикла (запись на диск, <code>std::cout</code>, долгие вычисления) сдвинет ответ, и контроллер может счесть его опоздавшим.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="cpp">5. Минимум C++, без которого файл не читается</h2>
+
+<p>Если ты не уверенно читаешь C++, вот шесть понятий, которых достаточно для этого файла.</p>
+
+<h3>5.1. Указатель — это адрес объекта</h3>
+
+<pre><code>EgmJoints* pJoints = new EgmJoints();
+     │       │              │
+     │       │              └── создать объект в куче, вернуть его адрес
+     │       └───────────────── имя переменной (p = pointer)
+     └───────────────────────── тип: «указатель на EgmJoints»
+
+pJoints-&gt;add_joints(0);   // «зайти по адресу и вызвать метод»
+(*pJoints).add_joints(0); // то же самое, длинная запись</code></pre>
+
+<div class="box analogy">
+<span class="t">Аналогия: адрес дома и сам дом</span>
+<p><code>new EgmJoints()</code> — построить дом. <code>pJoints</code> — листок с адресом. <code>pJoints-&gt;add_joints(0)</code> — «поехать по адресу и положить вещь». <code>delete pJoints</code> — снести дом (а листок останется, но станет бесполезным).</p>
+</div>
+
+<h3>5.2. <code>new</code> и <code>delete</code></h3>
+
+<p>Каждый <code>new</code> должен быть уравновешен <code>delete</code>, иначе память утекает. Исключение — <code>set_allocated_...</code>: там владение переходит к объекту-родителю, и удалять самому нельзя.</p>
+
+<table>
+<tr><th>Код</th><th>Кто освободит</th></tr>
+<tr><td><code>pRobotMessage = new EgmRobot()</code></td><td>ты сам: <code>delete pRobotMessage</code> (строка 137)</td></tr>
+<tr><td><code>pSensorMessage = new EgmSensor()</code></td><td>ты сам: строка 138</td></tr>
+<tr><td><code>pJoints = new EgmJoints()</code></td><td><code>pPlanned</code> после <code>set_allocated_joints</code></td></tr>
+<tr><td><code>pPlanned = new EgmPlanned()</code></td><td><code>pSensorMessage</code> после <code>set_allocated_planned</code></td></tr>
+<tr><td><code>pHeader = new EgmHeader()</code></td><td><code>pSensorMessage</code> после <code>set_allocated_header</code></td></tr>
+</table>
+
+<h3>5.3. <code>std::tuple</code> — пара значений</h3>
+
+<pre><code>std::tuple&lt;char*, int&gt; receivedData;          // объявление: указатель + число
+receivedData = std::make_tuple(readBuffer, bytesReceived);  // заполнение
+std::get&lt;0&gt;(receivedData)                      // достать указатель
+std::get&lt;1&gt;(receivedData)                      // достать число</code></pre>
+
+<p>Проще было бы сделать структуру с двумя полями, но автор выбрал <code>tuple</code> — это стандартный «набор разнотипных значений без имени».</p>
+
+<h3>5.4. <code>while(true)</code>, <code>break</code>, <code>continue</code></h3>
+
+<table>
+<tr><th>Ключевое слово</th><th>Что делает</th><th>Где в файле</th></tr>
+<tr><td><code>while(true)</code></td><td>бесконечный цикл, пока не выйдут изнутри</td><td>строка 99</td></tr>
+<tr><td><code>continue</code></td><td>пропустить остаток такта, начать следующий</td><td>строка 106 — при ошибке приёма</td></tr>
+<tr><td><code>break</code></td><td>выйти из цикла совсем</td><td>строки 120, 130</td></tr>
+</table>
+
+<p>Разница принципиальная: <code>continue</code> = «этот пакет пропустить, ждать следующий», <code>break</code> = «всё, заканчиваем».</p>
+
+<h3>5.5. <code>bool</code> как «продолжать / не продолжать»</h3>
+
+<p>Функция <code>CreateSensorMessage</code> возвращает не «успех/ошибку», а <strong>признак наличия работы</strong>. Это разные вещи, и путать их опасно: если бы она возвращала <code>false</code> при ошибке, то нормальное завершение траектории выглядело бы как сбой.</p>
+
+<h3>5.6. Постфиксный <code>++</code></h3>
+
+<pre><code>set_seqno(sequenceNumber++);</code></pre>
+
+<p>Сначала в <code>set_seqno</code> уйдёт текущее значение, потом <code>sequenceNumber</code> увеличится. То есть первое сообщение получит номер 0. Если написать <code>++sequenceNumber</code>, первым будет 1 — мелочь, но её видно в журнале.</p>
+
+<!-- ============================================================ -->
+<h2 id="risks">6. Дефекты и риски, которые есть в коде</h2>
+
+<p>Это не придирки: каждый пункт — либо реальная ошибка, либо место, где ты сам можешь наступить на грабли при своём варианте.</p>
+
+<table>
+<tr><th>#</th><th>Место</th><th>Проблема</th><th>Последствие</th><th>Что делать</th></tr>
+<tr><td>1</td><td><code>logging_data.h:110</code></td><td><code>remove(filename.c_str())</code> без подтверждения</td><td>существующий журнал молча удаляется</td><td>проверять наличие файла или генерировать уникальное имя</td></tr>
+<tr><td>2</td><td><code>main:82,108</code></td><td>в очередь уходит <code>char*</code> на общий <code>readBuffer</code></td><td>гонка данных: журнал может прочитать уже перезаписанный пакет</td><td>хранить <code>std::string</code> — копию байтов</td></tr>
+<tr><td>3</td><td><code>main:111</code></td><td><code>ParseFromArray</code> закомментирован</td><td>обратная связь не читается, достижение цели не проверить</td><td>раскомментировать и проверять результат</td></tr>
+<tr><td>4</td><td><code>main:125</code></td><td>результат <code>SerializeToString</code> не проверяется</td><td>пустой пакет уйдёт «успешно»</td><td>проверять <code>bool</code></td></tr>
+<tr><td>5</td><td><code>main:126</code></td><td><code>bytesSent</code> не сравнивается с длиной буфера</td><td>частичная отправка останется незамеченной</td><td>сравнивать с <code>writeBuffer.size()</code></td></tr>
+<tr><td>6</td><td><code>udp_server.cpp:11</code></td><td><code>memset(&amp;_serverAddr, sizeof(_serverAddr), 0)</code> — аргументы переставлены, размер 0</td><td>функция ничего не делает; поле <code>sin_zero</code> остаётся мусором</td><td><code>memset(&amp;addr, 0, sizeof(addr))</code></td></tr>
+<tr><td>7</td><td><code>udp_server.cpp:69,82</code></td><td><code>"текст" + WSAGetLastError()</code> — это арифметика указателей, а не склейка</td><td>мусор вместо кода ошибки (возможна порча памяти)</td><td><code>std::to_string(...)</code></td></tr>
+<tr><td>8</td><td><code>logging_data.h:135</code></td><td>результат разбора в журнале не проверяется</td><td>битый пакет выглядит как нормальный с нулями</td><td>проверять и писать <code>PARSE_ERROR</code></td></tr>
+<tr><td>9</td><td><code>main:140</code></td><td><code>getchar()</code> держит процесс и блокирует пересборку</td><td><code>Permission denied</code> при линковке</td><td>убрать или заменить на паузу по флагу</td></tr>
+<tr><td>10</td><td><code>main:20,25</code></td><td>нет проверки диапазона углов</td><td>опечатка в амплитуде = рывок</td><td>явные <code>const</code>-границы и проверка</td></tr>
+</table>
+
+<div class="box ok">
+<span class="t">Как к этому относиться</span>
+<p>Это <strong>учебный</strong> пример: он доказал, что обмен работает. Задача курсового — не переписать его идеально, а понимать, где границы надёжности. На защите фраза «здесь гонка данных, потому что в очередь уходит указатель на переиспользуемый буфер» стоит дороже, чем идеальный код без объяснения.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="template">7. Шаблон для твоего варианта</h2>
+
+<p>Это <strong>скелет</strong>, а не готовое решение: вместо <code>TODO</code> ты вписываешь свои числа и свою логику. Задача шаблона — показать, <em>где</em> что писать.</p>
+
+<h3>7.1. Структура «состояние траектории»</h3>
+
+<pre><code>// Всё, что описывает, ГДЕ мы сейчас в траектории.
+// Вынести в структуру полезно: видно, что меняется от пакета к пакету.
+struct TrajectoryState
+{
+    int    step      = 0;    // номер текущего шага
+    int    totalSteps = 0;   // сколько всего шагов (TODO: посчитать)
+    double startValue = 0.0; // откуда начинаем (TODO: взять из feedBack или из RAPID)
+    double amplitude  = 0.0; // на сколько уходим (TODO: выбрать, например 20 мм)
+};</code></pre>
+
+<h3>7.2. Функция сборки команды</h3>
+
+<pre><code>// Возвращает false, когда траектория закончена.
+// Внутри — только заполнение сообщения, никакой сети.
+bool BuildCommand(EgmSensor* pSensorMessage, TrajectoryState&amp; st)
+{
+    if (st.step &gt; st.totalSteps)
+        return false;                       // всё, больше команд нет
+
+    // 1. посчитать прогресс 0.0 ... 1.0
+    const double progress = static_cast&lt;double&gt;(st.step) / st.totalSteps;
+
+    // 2. TODO: вычислить целевую позу из progress
+    //    (сустав — это planned.joints, поза — это planned.cartesian)
+
+    // 3. TODO: заполнить pSensorMessage
+
+    // 4. заголовок обязателен КАЖДЫЙ такт
+    EgmHeader* pHeader = new EgmHeader();
+    pHeader-&gt;set_mtype(EgmHeader_MessageType_MSGTYPE_CORRECTION);
+    pHeader-&gt;set_seqno(sequenceNumber++);
+    pHeader-&gt;set_tm(GetTickCount());
+    pSensorMessage-&gt;set_allocated_header(pHeader);
+
+    ++st.step;
+    return true;
+}</code></pre>
+
+<div class="box note">
+<span class="t">Почему прогресс в долях, а не «шаг за шаг»</span>
+<p>Так амплитуду и длительность можно менять независимо: <code>amplitude = 20 мм</code>, <code>totalSteps = 500</code>. Формула <code>start + amplitude * progress</code> работает и для суставов, и для декартовой позы. Счётчик <code>degrees</code> из исходного примера — частный случай, где амплитуда зашита в формулу <code>90 - degrees</code>.</p>
+</div>
+
+<h3>7.3. Три обязательных проверки, которых нет в исходнике</h3>
+
+<pre><code>// 1. Сериализация
+if (!pSensorMessage-&gt;SerializeToString(&amp;writeBuffer))
+{
+    std::cout &lt;&lt; "serialize failed" &lt;&lt; std::endl;
+    break;
+}
+
+// 2. Отправка целиком
+bytesSent = udpSocket.write(writeBuffer);
+if (bytesSent != static_cast&lt;int&gt;(writeBuffer.size()))
+{
+    std::cout &lt;&lt; udpSocket.status() &lt;&lt; std::endl;
+    break;
+}
+
+// 3. Разбор входящего — иначе нет обратной связи
+if (!pRobotMessage-&gt;ParseFromArray(readBuffer, bytesReceived))
+{
+    std::cout &lt;&lt; "parse failed" &lt;&lt; std::endl;
+    continue;
+}</code></pre>
+
+<h3>7.4. Как читать обратную связь</h3>
+
+<pre><code>// Проверяем, что поле вообще пришло, прежде чем читать
+if (pRobotMessage-&gt;has_feedback() &amp;&amp; pRobotMessage-&gt;feedback().has_joints())
+{
+    const EgmJoints&amp; fb = pRobotMessage-&gt;feedback().joints();
+
+    // ВАЖНО: метод называется feedback(), а не feedBack()
+    for (int i = 0; i &lt; fb.joints_size(); ++i)
+        std::cout &lt;&lt; "J" &lt;&lt; (i+1) &lt;&lt; "=" &lt;&lt; fb.joints(i) &lt;&lt; " ";
+    std::cout &lt;&lt; std::endl;
+}
+
+// Готовый флаг «вошёл в допуск»
+if (pRobotMessage-&gt;has_mciconvergencemet() &amp;&amp; pRobotMessage-&gt;mciconvergencemet())
+    std::cout &lt;&lt; "target reached" &lt;&lt; std::endl;</code></pre>
+
+<div class="box warn">
+<span class="t">Ловушка с именами методов</span>
+<p>В <code>.proto</code> поле называется <code>feedBack</code>, <code>motorState</code>, <code>mciConvergenceMet</code>. В сгенерированном <code>egm.pb.h</code> методы — в нижнем регистре: <code>feedback()</code>, <code>motorstate()</code>, <code>mciconvergencemet()</code>. Компилятор подскажет «did you mean», но лучше помнить.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="pose">8. Почему для Z нельзя просто поменять число</h2>
+
+<p>Самая частая ошибка в планах: «возьму и заменю <code>90-degrees</code> на что-то для Z». Не сработает, и вот почему — три уровня, которые должны совпасть.</p>
+
+<h3>Уровень 1. RAPID на контроллере</h3>
+
+<p>В нашей ячейке (<code>ModuleEGM.mod</code>) используется <strong>суставной</strong> режим:</p>
+
+<pre><code>EGMSetupUC ROB_1, egm_id, "default", "UCdevice" \Joint
+EGMActJoint ...
+EGMRunJoint egm_id, EGM_STOP_HOLD, \J1, \J2, \J3, \J4, \J5, \J6</code></pre>
+
+<p>Слово <code>\Joint</code> означает: контроллер ждёт от сенсора <strong>углы суставов</strong>. Если ты пришлёшь декартову позу, он её не применит — не тот режим.</p>
+
+<h3>Уровень 2. C++</h3>
+
+<p>В суставном режиме заполняется <code>planned.joints</code>. В позном — <code>planned.cartesian</code>, причём обязательно с ориентацией:</p>
+
+<pre><code>EgmPose* pPose = new EgmPose();
+
+EgmCartesian* pPos = new EgmCartesian();
+pPos-&gt;set_x(...); pPos-&gt;set_y(...); pPos-&gt;set_z(...);   // мм
+pPose-&gt;set_allocated_pos(pPos);
+
+EgmQuaternion* pQ = new EgmQuaternion();               // ориентация
+pQ-&gt;set_u0(...); pQ-&gt;set_u1(...);
+pQ-&gt;set_u2(...); pQ-&gt;set_u3(...);
+pPose-&gt;set_allocated_orient(pQ);
+
+EgmPlanned* pPlanned = new EgmPlanned();
+pPlanned-&gt;set_allocated_cartesian(pPose);
+pSensorMessage-&gt;set_allocated_planned(pPlanned);</code></pre>
+
+<p>Важно: ориентацию нельзя «оставить как есть» — её нужно явно задать, иначе поза неполная. И помни про приоритет: если заполнить и <code>orient</code>, и <code>euler</code>, контроллер возьмёт <code>euler</code>.</p>
+
+<h3>Уровень 3. Кадр коррекции</h3>
+
+<p>«20 мм по Z» — это 20 мм <strong>в какой системе координат</strong>? Ответ задаёт RAPID-инструкция <code>EGMActPose</code> параметрами <code>Tool</code>, <code>WObj</code>, <code>CorrFrame</code>. Пока это не согласовано с руководителем, нельзя даже утверждать, что «вверх» — это <code>+Z</code>.</p>
+
+<div class="box warn">
+<span class="t">Вывод</span>
+<p>Движение по Z — это <strong>отдельная ветка RAPID</strong> (<code>\Pose</code>, <code>EGMActPose</code>, <code>EGMRunPose</code>) плюс новый C++-код. Замена одного числа в строке 30 не даст ничего, кроме ошибки сессии.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="tasks">9. Упражнения</h2>
+
+<p>По возрастанию сложности. Первые три — по 5 минут, дальше серьёзнее. Каждое имеет критерий проверки: не «вроде работает», а конкретный признак.</p>
+
+<div class="step">
+<div class="h">Упражнение 1. Понять формулу</div>
+<p>Не меняя код, ответь: сколько времени займёт траектория, если заменить <code>degrees += 0.1</code> на <code>degrees += 0.5</code>? А если <code>degrees &lt;= 80</code> на <code>degrees &lt;= 20</code>?</p>
+<p><strong>Критерий:</strong> можешь назвать число пакетов и время в секундах, объяснив через частоту 4 мс.</p>
+</div>
+
+<div class="step">
+<div class="h">Упражнение 2. Сменить сустав</div>
+<p>Заставь пример двигать J2 вместо J5, оставив амплитуду и время прежними.</p>
+<p><strong>Критерий:</strong> в симуляции двигается именно второй сустав; остальные стоят. Если двигается не тот — перепутан порядок <code>add_joints</code>.</p>
+</div>
+
+<div class="step">
+<div class="h">Упражнение 3. Сократить амплитуду</div>
+<p>Сделай движение на 10° вместо 80°, сохранив скорость 25 °/с.</p>
+<p><strong>Критерий:</strong> траектория занимает ≈0.4 с, число пакетов ≈100, робот не «дёргается».</p>
+</div>
+
+<div class="step">
+<div class="h">Упражнение 4. Увидеть обратную связь</div>
+<p>Раскомментируй разбор входящего сообщения и печатай в консоль измеренный J5 каждый 100-й пакет.</p>
+<p><strong>Критерий:</strong> видно, что измеренное значение догоняет команду с небольшим отставанием, а к концу совпадает.</p>
+</div>
+
+<div class="step">
+<div class="h">Упражнение 5. Проверить допуск</div>
+<p>Добавь печать <code>mciconvergencemet()</code> и определи, на каком пакете он впервые стал <code>true</code>.</p>
+<p><strong>Критерий:</strong> можешь сказать, через сколько миллисекунд после старта робот вошёл в допуск ±0.1°.</p>
+</div>
+
+<div class="step">
+<div class="h">Упражнение 6. Спроектировать pose-команду (без кода)</div>
+<p>На бумаге выпиши: какие поля заполнить для декартовой позы, в каких единицах, откуда взять начальную ориентацию, какой кадр коррекции нужен.</p>
+<p><strong>Критерий:</strong> список полей без подсказок, и явный ответ на вопрос «что считается “вверх”» — с указанием, что это надо согласовать.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="quiz">10. Самопроверка</h2>
+
+<details>
+<summary>1. Что произойдёт, если запустить exe без запущенной RAPID-программы?</summary>
+<p>Программа дойдёт до <code>udpSocket.read()</code> и <strong>зависнет</strong> на блокирующем <code>recvfrom</code>: пакетов нет, а ждать она будет бесконечно. Никакой ошибки не напечатает.</p>
+</details>
+
+<details>
+<summary>2. Почему ответ уходит «тому, кто прислал пакет», хотя IP в коде не задан?</summary>
+<p><code>recvfrom</code> запоминает адрес отправителя в <code>_clientAddr</code>, а <code>sendto</code> использует именно его. Адрес «выучивается» из первого пакета.</p>
+</details>
+
+<details>
+<summary>3. Сколько пакетов отправит программа и почему не ровно 800?</summary>
+<p>801: проверка <code>degrees &lt;= 80</code> идёт до увеличения, поэтому последний пакет уходит при <code>degrees = 80.1</code>. В эксперименте было 802 принятых пакета — контроллер прислал ещё один, на который программа уже не ответила.</p>
+</details>
+
+<details>
+<summary>4. Где в коде задаётся скорость движения сустава?</summary>
+<p>В строке 25: <code>degrees += 0.1</code>. Скорость = шаг × частота = 0.1° × 250 Гц = 25 °/с. Отдельного параметра скорости нет.</p>
+</details>
+
+<details>
+<summary>5. Почему журнал не тормозит цикл?</summary>
+<p>Потому что <code>writeOut</code> только кладёт данные в очередь под мьютексом и будит поток. Запись на диск делает другой поток.</p>
+</details>
+
+<details>
+<summary>6. Что сломается, если убрать <code>set_mtype(...)</code>?</summary>
+<p>В сообщении останется <code>MSGTYPE_UNDEFINED</code>. Контроллер не поймёт роль сообщения, сессия завершится ошибкой (<code>mciState = MCI_ERROR</code>), робот не двинется.</p>
+</details>
+
+<details>
+<summary>7. Почему <code>delete pJoints</code> делать нельзя?</summary>
+<p>После <code>pPlanned-&gt;set_allocated_joints(pJoints)</code> владение перешло к <code>pPlanned</code>. Ручной <code>delete</code> приведёт к двойному освобождению и падению.</p>
+</details>
+
+<details>
+<summary>8. Что нужно изменить в трёх местах, чтобы двигать инструмент по Z?</summary>
+<p>1) RAPID: <code>\Pose</code>, <code>EGMActPose</code>, <code>EGMRunPose</code>. 2) C++: заполнять <code>planned.cartesian</code> с позицией в мм и ориентацией. 3) Согласовать кадр коррекции (<code>Tool</code>/<code>WObj</code>/<code>CorrFrame</code>) и понять, что считается «вверх».</p>
+</details>
+
+<!-- ============================================================ -->
+<h2 id="glossary">11. Словарь</h2>
+
+<table>
+<tr><th>Термин</th><th>Значение</th></tr>
+<tr><td><strong>сокет</strong></td><td>«окно» в сеть, через которое программа принимает и отправляет пакеты</td></tr>
+<tr><td><strong>bind</strong></td><td>привязка сокета к локальному порту</td></tr>
+<tr><td><strong>recvfrom / sendto</strong></td><td>принять / отправить UDP-пакет</td></tr>
+<tr><td><strong>блокирующий вызов</strong></td><td>функция, которая не возвращает управление, пока не дождётся события</td></tr>
+<tr><td><strong>сериализация</strong></td><td>объект → байты (<code>SerializeToString</code>)</td></tr>
+<tr><td><strong>десериализация</strong></td><td>байты → объект (<code>ParseFromArray</code>)</td></tr>
+<tr><td><strong>утечка памяти</strong></td><td><code>new</code> без <code>delete</code>: память занята, но недоступна</td></tr>
+<tr><td><strong>гонка данных</strong></td><td>два потока обращаются к одним данным без синхронизации; результат непредсказуем</td></tr>
+<tr><td><strong>мьютекс</strong></td><td>«замок», который пускает в данные только один поток за раз</td></tr>
+<tr><td><strong>очередь (queue)</strong></td><td>структура «первым пришёл — первым ушёл»</td></tr>
+<tr><td><strong>поток (thread)</strong></td><td>параллельная линия выполнения внутри одной программы</td></tr>
+<tr><td><strong>деструктор</strong></td><td>функция, вызываемая при уничтожении объекта (<code>~UdpServer</code>)</td></tr>
+<tr><td><strong>заголовок (header)</strong></td><td>служебная часть сообщения: номер, время, тип</td></tr>
+</table>
+
+<h2>Что дальше</h2>
+
+<ol>
+<li>Прочитать <code>udp_server.h</code> и <code>udp_server.cpp</code> (127 строк) — как именно устроены <code>read</code>/<code>write</code> и почему <code>_clientAddr</code> запоминается.</li>
+<li>Прочитать <code>logging_data.h</code> (149 строк) — поток, очередь, мьютекс, условная переменная.</li>
+<li>Сделать упражнения 1–3 (по 5 минут) — они проверяют понимание формулы траектории.</li>
+<li>Только потом — упражнения 4–5 с обратной связью.</li>
+<li>Pose-ветку для Z начинать после согласования кадра коррекции с руководителем.</li>
+</ol>
+
+<p class="small">Разбор опирается на <code>src/main_one_joint_move.cpp</code> (143 строки), <code>src/udp_server.cpp</code> (98 строк), <code>include/udp_server.h</code> (29 строк), <code>include/logging_data.h</code> (149 строк), <code>egm.proto</code>, а также <code>ModuleEGM.mod</code> и <code>SIO.cfg</code> станции <code>SolutionEGMCourse32</code>. Номера строк соответствуют фактическим файлам проекта.</p>
+
+</main>
+</body>
+</html>
