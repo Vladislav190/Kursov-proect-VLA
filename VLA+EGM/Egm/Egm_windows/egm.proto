@@ -1,0 +1,186 @@
+// Определение интерфейса датчика ABB V1.1
+//
+// сообщения типа EgmRobot отправляются из контроллера робота
+// сообщения типа EgmSensor отправляются в контроллер робота
+//
+syntax = "proto2";
+
+package abb.egm;
+
+
+
+message EgmHeader
+{ 
+    optional uint32 seqno = 1; // порядковый номер (чтобы находить потерянные сообщения)
+    optional uint32 tm = 2;    // метка времени отправки контроллером в мс
+
+    enum MessageType {
+        MSGTYPE_UNDEFINED = 0;
+        MSGTYPE_COMMAND = 1;			// для будущего использования
+        MSGTYPE_DATA = 2;				// отправляется робот-контроллером
+        MSGTYPE_CORRECTION = 3;			// отправляется датчиком для позиционного руководства
+        MSGTYPE_PATH_CORRECTION = 4;	// отправляется датчиком для коррекции траектории
+    }
+
+    optional MessageType  mtype = 3 [default = MSGTYPE_UNDEFINED];
+}
+
+message EgmCartesian			// Декартова позиция в мм
+{
+    required double x = 1;
+    required double y = 2;
+    required double z = 3;
+}
+
+// Если есть входные данные позы (не суставные), можно передать ориентацию в виде кватерниона или углов Эйлера.
+// Если отправлены оба, приоритет имеют углы Эйлера.
+
+message EgmQuaternion			// Ориентация кватернионом
+{
+    required double u0 = 1;
+    required double u1 = 2;
+    required double u2 = 3;
+    required double u3 = 4;
+}
+
+message EgmEuler				// Ориентация углами Эйлера в градусах
+{
+    required double x = 1;
+    required double y = 2;
+    required double z = 3;
+}
+
+message EgmClock				// Время в секундах и микросекундах с 1 января 1970 года
+{
+    required uint64 sec = 1;
+    required uint64 usec = 2;
+}
+
+message EgmPose					// Поза (декартова позиция и ориентация кватернионом) относительно кадра коррекции, заданного EGMActPose
+{ 
+    optional EgmCartesian	pos = 1;
+    optional EgmQuaternion	orient = 2;
+	optional EgmEuler		euler = 3;
+} 
+
+message EgmCartesianSpeed 		// Массив из 6 эталонных значений скорости в мм/с или градусах/с
+{
+    repeated double value = 1;
+}
+
+message EgmJoints 				// Массив из 6 значений суставов для робота с TCP в градусах
+{
+    repeated double joints = 1;
+}
+
+message EgmExternalJoints 		// Массив из 6 значений суставов для дополнительной оси, в градусах для вращающейся оси, в мм для линейной оси
+{
+    repeated double joints = 1;
+}
+
+message EgmPlanned				// Запланированная позиция робота (суставы или декартова) и дополнительной оси (массив из 6 значений)
+{								// Используется для передачи позиций (источник: контроллер) и позиционного руководства (источник: датчик)
+    optional EgmJoints	joints = 1;
+    optional EgmPose	cartesian = 2;
+    optional EgmJoints	externalJoints = 3;
+	optional EgmClock	time = 4;
+}
+
+message EgmSpeedRef				// Эталонные значения скорости для робота (суставы или декартова) и дополнительной оси (массив из 6 значений)
+{
+    optional EgmJoints			joints = 1;
+    optional EgmCartesianSpeed	cartesians = 2;
+    optional EgmJoints			externalJoints = 3;
+}
+
+
+message EgmPathCorr				// Декартова коррекция траектории и возраст измерения
+{
+    required EgmCartesian   pos = 1;	// Измерение датчика (x, y, z) относительно системы координат инструмента датчика
+	required uint32			age = 2;	// Возраст измерения датчика в мс
+}
+
+
+message EgmFeedBack				// Обратная связь позиции, т.е. фактическая измеренная позиция робота (суставы или декартова) и дополнительной оси (массив из 6 значений)
+{
+    optional EgmJoints  joints = 1;
+    optional EgmPose    cartesian = 2;
+    optional EgmJoints  externalJoints = 3;
+	optional EgmClock	time = 4;
+}
+
+message EgmMotorState			// Состояние двигателя
+{
+    enum MotorStateType {
+        MOTORS_UNDEFINED = 0;
+        MOTORS_ON = 1;
+        MOTORS_OFF = 2;
+    }
+
+    required MotorStateType state = 1;
+}
+
+message EgmMCIState				// Состояние EGM
+{
+    enum MCIStateType {
+        MCI_UNDEFINED = 0;
+        MCI_ERROR = 1;
+        MCI_STOPPED = 2;
+        MCI_RUNNING = 3;
+    }
+
+    required MCIStateType state = 1 [default = MCI_UNDEFINED];
+}
+
+message EgmRapidCtrlExecState	// Состояние выполнения RAPID
+{
+    enum RapidCtrlExecStateType {
+        RAPID_UNDEFINED = 0;
+        RAPID_STOPPED = 1;
+        RAPID_RUNNING = 2;
+    };
+
+    required RapidCtrlExecStateType state = 1  [default = RAPID_UNDEFINED];
+}
+
+message EgmTestSignals			// Тестовые сигналы
+{
+    repeated double signals = 1;
+}
+
+message EgmMeasuredForce 				// Массив из 6 значений силы для робота
+{
+    repeated double force = 1;
+}
+
+// Исходящее сообщение робот-контроллера, отправляемое из контроллера датчику во время позиционного руководства и передачи позиций
+message EgmRobot
+{
+    optional EgmHeader				header = 1;
+    optional EgmFeedBack			feedBack = 2;
+    optional EgmPlanned				planned = 3;
+
+    optional EgmMotorState			motorState = 4;
+    optional EgmMCIState			mciState = 5;
+    optional bool					mciConvergenceMet = 6;
+    optional EgmTestSignals			testSignals = 7;
+    optional EgmRapidCtrlExecState	rapidExecState = 8; 
+    optional EgmMeasuredForce		measuredForce = 9;
+    optional double                 utilizationRate=10;
+}
+
+
+// Входящее сообщение робот-контроллера, отправляемое датчиком контроллеру во время позиционного руководства
+message EgmSensor
+{
+    optional EgmHeader		header = 1;
+    optional EgmPlanned		planned = 2;
+    optional EgmSpeedRef	speedRef = 3;
+}
+
+// Входящее сообщение робот-контроллера, отправляемое датчиком во время коррекции траектории
+message EgmSensorPathCorr
+{
+    optional EgmHeader		header = 1;
+    optional EgmPathCorr	pathCorr = 2;
+}
