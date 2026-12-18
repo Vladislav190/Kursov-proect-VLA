@@ -96,20 +96,30 @@
 
 ## 5. Карта проекта и необходимые материалы
 
+Код проекта лежит в двух папках: `VLA+EGM/Egm/Egm_windows` и `VLA+EGM/Egm/Egm_linux`. Пути в таблице указаны относительно корня каждой папки.
+
+| Назначение | `Egm_windows` | `Egm_linux` |
+|---|---|---|
+| Точка входа | `src/main_one_joint_move.cpp` | `src/main_one_joint_move.cpp` |
+| UDP-реализация | `src/udp_server.cpp` | `src/udp_server.cpp` |
+| UDP-интерфейс | `include/udp_server.h` | `include/udp_server.h` |
+| Журналирование | `include/logging_data.h` | `include/logging_data.h` |
+| Схема сообщений | `egm.proto` | `egm.proto` |
+| Настройки сборки | `CMakeLists.txt` | `CMakeLists.txt` |
+| Каталог сборки | `build` | `build-linux` |
+| Программа с журналом обратной связи | `examples/main_one_joint_move_feedback.cpp` | `examples/main_one_joint_move_feedback.cpp` |
+| Метка времени для обеих платформ | – | `include/platform_time.h` |
+| Проверка без контроллера | – | `examples/loopback_test.cpp` |
+| Краткая инструкция | – | `Readme.txt` |
+| Готовый Protobuf | `lib/protobuf_installed` | `lib/protobuf_installed` |
+| Архив MinGW | `mingw.7z` | – |
+| Установщик CMake | `cmake-3.23.2-windows-i386.msi` | – |
+| Пакет виртуальной ячейки | `SolutionEGMCourse.rspag` | `SolutionEGMCourse.rspag` |
+
+Junction `C:\egm` указывает на старую папку `Курсовой проект\VLA+EGM\Egm\Egm`. Перед сборкой `Egm_windows` его нужно переключить на `VLA+EGM/Egm/Egm_windows`.
+
 | Назначение | Путь |
 |---|---|
-| Корень приложения | `VLA+EGM/Egm/Egm` |
-| Точка входа | `VLA+EGM/Egm/Egm/src/main_one_joint_move.cpp` |
-| UDP-реализация | `VLA+EGM/Egm/Egm/src/udp_server.cpp` |
-| UDP-интерфейс | `VLA+EGM/Egm/Egm/include/udp_server.h` |
-| Журналирование | `VLA+EGM/Egm/Egm/include/logging_data.h` |
-| Схема сообщений | `VLA+EGM/Egm/Egm/egm.proto` |
-| Настройки сборки | `VLA+EGM/Egm/Egm/CMakeLists.txt` |
-| Краткая инструкция | `VLA+EGM/Egm/Egm/Readme.txt` |
-| Готовый Protobuf | `VLA+EGM/Egm/Egm/lib/protobuf_installed` |
-| Архив MinGW | `VLA+EGM/Egm/Egm/mingw.7z` |
-| Установщик CMake | `VLA+EGM/Egm/Egm/cmake-3.23.2-windows-i386.msi` |
-| Пакет виртуальной ячейки | `VLA+EGM/Egm/Egm/SolutionEGMCourse.rspag` |
 | Руководство ABB EGM | `VLA+EGM/Application Manual - External Guided Motion.pdf` |
 | Презентация разделов 4–5 | `VLA+EGM/Робототехническое манипулирование объектами Раздел 4-5.pptx` |
 | Учебное объяснение | `VLA+EGM/Объяснение_Разделы_4-5.html` |
@@ -270,7 +280,7 @@ UDP-сокет C++ на порту 6510
 
 **Предусловие:** этап 1 завершён, выбран совместимый MinGW и найден CMake.
 
-Команды выполняются из `VLA+EGM/Egm/Egm`, строго в этом порядке:
+Команды выполняются из каталога `VLA+EGM/Egm/Egm_windows`, строго в этом порядке. Для версии под Linux те же команды выполняются из `VLA+EGM/Egm/Egm_linux`, каталог сборки – `build-linux`.
 
 ```powershell
 cmake -S . -B build -G "MinGW Makefiles"
@@ -583,3 +593,27 @@ cmake --build build
 - Снимки строк собираются в памяти в основном цикле и записываются в журнал после завершения обмена; так файловая запись не выполняется на каждом EGM-такте.
 - В `CMakeLists.txt` добавлена отдельная цель `one_joint_move_feedback`; исходная цель не меняется, файл под `examples` не попадёт в прежний `GLOB_RECURSE src/*.cpp`.
 - Сборка и запуск новой цели не выполнялись. Использование — только с виртуальным контроллером; проверить соответствие текущего RAPID-режима перед запуском.
+
+### 08.12.2026 — порт EGM-клиента на Linux
+
+Источник: экспорт сессии `opencode_session_linux 16.12.26.md` (работа 08.12–16.12.2026). На этой машине порт лежит в `VLA+EGM\Egm\Egm_linux`, рядом находится `Egm_windows`.
+
+Среда: Ubuntu 24.04.5 LTS, `g++` 13.3.0, `cmake` 3.28.3. Проект на той машине: `/home/vlad/Документы/Курсовой проект/VLA+EGM/Egm/Egm`. `protoc` и `libprotobuf-dev` отсутствовали, была установлена библиотека `libprotobuf32t64` 3.21.12. RobotStudio на Linux не запускается, поэтому виртуальный контроллер осталось держать на отдельном компьютере с Windows.
+
+Что изменено (логика управления не менялась):
+
+- `include/udp_server.h`: `winsock2.h` подключается только под `_WIN32`, иначе POSIX-заголовки; `SOCKET` объявлен как `int`; поле `_size` имеет тип `int` в Windows и `socklen_t` в POSIX.
+- `src/udp_server.cpp`: `WSAStartup`, `WSACleanup` и `closesocket` остались только под `_WIN32`, на Linux вызывается `close()`; добавлена функция `lastSocketError()`; код ошибки добавляется в текст через `std::to_string`. Прежняя запись `"строка" + WSAGetLastError()` на Linux не компилируется.
+- `include/platform_time.h` (новый): функция `now_ms()` возвращает `GetTickCount()` в Windows и время `steady_clock` в Linux.
+- `src/main_one_joint_move.cpp` и `examples/main_one_joint_move_feedback.cpp`: `GetTickCount()` заменён на `now_ms()`, во втором файле убран безусловный `<windows.h>`.
+- `CMakeLists.txt`: `CMAKE_PREFIX_PATH` с комплектом Protobuf задаётся только под `WIN32`; под `UNIX` добавлена цель `loopback_test`.
+- `examples/loopback_test.cpp` (новый): отправляет три сообщения `EgmRobot` на `127.0.0.1:6510` и проверяет ответ `EgmSensor` (тип сообщения, `seqno`, шесть значений суставов).
+- Не менялись: `egm.proto`, `include/logging_data.h`, `lib/protobuf_installed`, `mingw64`. Ошибка в `make_addr` (`memset` с переставленными аргументами) оставлена как есть.
+- Описание изменений: `VLA+EGM\Egm\Конспекты изучениея EGM\Linux-порт EGM-клиента.html`.
+
+Результат:
+
+- Сборка в каталоге `build-linux` выполнена: в `bin/` появились `one_joint_move`, `one_joint_move_feedback` и `loopback_test` (08.12.2026 21:39). Вывод сборки в экспорте не сохранён.
+- Результат `loopback_test` в экспорте не записан.
+- Обмен с контроллером на Windows не подтверждён. Клиент слушал `0.0.0.0:6510`, но пакетов не получил: журнал `081226.txt` остался с одной строкой заголовка. Причина: Ubuntu получила адрес `192.168.1.104`, а контроллер настраивался на `192.168.1.110`. Задержка до `192.168.1.100` по Wi-Fi доходила до 569 мс.
+- Повторная сборка Windows-версии после этих правок в экспорте не зафиксирована.
